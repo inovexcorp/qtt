@@ -74,7 +74,7 @@ QTT is built on a multi-module Maven project with these key components:
 
 **Runtime Architecture:**
 
-The application runs on Camel Quarkus (Quarkus 3, Apache Camel 4, Java 17, JVM mode) and provides two separate HTTP
+The application runs on Camel Quarkus (Quarkus 3, Apache Camel 4, Java 25, JVM mode) and provides two separate HTTP
 applications:
 
 1. **Web UI and REST API** (Port 8443 - HTTPS; also plain HTTP on port 8080)
@@ -138,7 +138,7 @@ For detailed deployment options, see the [Administration Guide](docs/administrat
 
 **For Running from Source:**
 
-- Java 17 (JDK)
+- Java 25 (JDK)
 - Apache Maven 3.6+
 - Node.js v26.13.1 (`query-service-web/.nvmrc`; with nvm: `nvm install && nvm use`)
 - Angular CLI 22.3 (installed by `npm ci` in `query-service-web`; use `npx ng`)

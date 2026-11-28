@@ -17,23 +17,23 @@ calls routes must be updated. Plan the upgrade around that.
 
 ### Platform and performance
 
-QTT now runs on Camel Quarkus 3.40 (Camel 4.22, Hibernate ORM 7, Java 17, JVM mode) instead of Karaf with OSGi.
+QTT now runs on Camel Quarkus 3.40 (Camel 4.22, Hibernate ORM 7, Java 25, JVM mode) instead of Karaf with OSGi.
 Measured against the 1.0.52 Karaf image under the same conditions (`docs/perf/measurements.md`):
 
 | Metric                         | 1.x (Karaf)  | 2.0 (Quarkus) | Change            |
 |--------------------------------|--------------|---------------|-------------------|
-| Image size (compressed)        | 684 MB (400) | 352 MB (172)  | 49% smaller (57%) |
-| Cold start to API ready        | 12.2 s       | 2.1 s         | 5.8x faster       |
-| Idle memory (RSS)              | 893 MB       | 296 MB        | 67% lower         |
-| Cached query throughput        | 6,312 rps    | 8,808 rps     | +40%              |
-| Uncached query throughput      | 1,022 rps    | 1,043 rps     | unchanged         |
+| Image size (compressed)        | 684 MB (400) | 387 MB (185)  | 43% smaller (54%) |
+| Cold start to API ready        | 12.2 s       | 2.2 s         | 5.5x faster       |
+| Idle memory (RSS)              | 893 MB       | 317 MB        | 65% lower         |
+| Cached query throughput        | 6,312 rps    | 8,654 rps     | +37%              |
+| Uncached query throughput      | 1,022 rps    | 1,215 rps     | +19%              |
 
-A dry run against a copy of a production 1.0.50 database showed the same pattern: started in 2.6 s, 249 MB RSS
-against 603 MB for 1.x.
+A dry run of a Java 17 build against a copy of a production 1.0.50 database showed the same pattern: started in
+2.6 s, 249 MB RSS against 603 MB for 1.x.
 
 Image changes:
 
-- A trimmed Java 17 runtime (`jlink`) on Debian slim replaces the full `openjdk:17` JDK image.
+- A trimmed Java 25 runtime (`jlink`) on Debian slim replaces the full `openjdk:17` JDK image.
 - An AppCDS archive is built into the image for faster startup.
 - SerialGC by default (`-XX:+UseSerialGC -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError`). It matched G1's
   throughput for QTT's workload with about a third less memory. The heap now scales with the container's memory
@@ -170,6 +170,7 @@ Check each item against your deployment before upgrading.
 | Query URL | `http://<host>:8888/<route-id>` | `https://<host>:8443/query/<route-id>` (or `http://<host>:8080/query/<route-id>`) | Update every caller and proxy rule |
 | Port 8888 | Published | Not used | Remove `-p 8888:8888` / `PublishPort=8888` and firewall rules |
 | `API_BASE_URL` | Base URL of the query endpoints, shown in the UI | Ignored, with a startup warning | Replace with `QUERY_BASE_URL=https://<public-host>/query`, or leave it unset |
+| Java (release tar.gz / zip, run without a container) | Java 17 | Java 25 | Install a Java 25 runtime before starting `quarkus-run.jar`. The container image bundles its own runtime |
 | Container user | root | uid 1001 (`qtt`) | Derby users: `chown` the data volume (step 4). Mounted keystores must be readable by uid 1001 |
 | Configuration files | `etc/*.cfg` inside the container | Packaged into the application | Move any edits to environment variables (see [below](#configuration-file-edits)) |
 | Logs | `data/log/karaf.log` | Console only | Collect logs through the container engine's log driver |

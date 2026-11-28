@@ -18,7 +18,7 @@
     </licenses>
 
     <properties>
-        <maven.compiler.release>17</maven.compiler.release>
+        <maven.compiler.release>25</maven.compiler.release>
         <quarkus.platform.version>3.40.1.2</quarkus.platform.version>
         <rdf4j.version>4.2.1</rdf4j.version>
         <langchain4j.version>1.7.1</langchain4j.version>
@@ -64,7 +64,7 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <version>1.18.36</version>
+            <version>1.18.42</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
@@ -222,8 +222,10 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
-                    <release>17</release>
+                    <release>25</release>
                     <parameters>true</parameters>
+                    <!-- JDK 23+ no longer runs annotation processors found on the classpath by default (Lombok). -->
+                    <proc>full</proc>
                 </configuration>
             </plugin>
             <plugin>

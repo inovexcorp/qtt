@@ -4,7 +4,7 @@ This guide covers building QTT from source and setting up a local development en
 
 ## Prerequisites
 
-- Java 17 (JDK)
+- Java 25 (JDK)
 - Apache Maven 3.6+
 - Node.js v26.13.1 (`query-service-web/.nvmrc`; with nvm: `nvm install && nvm use`)
 - Angular CLI 22.3 (installed by `npm ci` in `query-service-web`; use `npx ng`)
