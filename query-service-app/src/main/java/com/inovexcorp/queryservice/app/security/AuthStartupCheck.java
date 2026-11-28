@@ -23,7 +23,7 @@ public class AuthStartupCheck {
 
     static final String UNAUTHENTICATED_WARNING = "QTT management API and UI are UNAUTHENTICATED (OIDC_ENABLED=false). "
             + "Anyone who can reach port 8080/8443 can change datasources, routes and templates. "
-            + "Set OIDC_ENABLED=true and configure an identity provider; see docs/administration.md.";
+            + "Set OIDC_ENABLED=true and configure an identity provider; see docs/admin/security.md.";
 
     void onStart(@Observes StartupEvent event, AuthSettings settings, RouteService routeService,
                  @ConfigProperty(name = "quarkus.oidc.auth-server-url") Optional<String> authServerUrl) {
@@ -56,7 +56,7 @@ public class AuthStartupCheck {
         } else {
             LOG.warnf("%d of %d query routes are OPEN: anyone who can reach /query can call them "
                             + "(QUERY_AUTH_DEFAULT=%s). Set routes to \"authenticated\" or QUERY_AUTH_DEFAULT=authenticated; "
-                            + "see docs/administration.md.", open.size(), routes.size(), serverDefault.value());
+                            + "see docs/admin/security.md.", open.size(), routes.size(), serverDefault.value());
             LOG.infof("Open query routes: %s", String.join(", ", open));
         }
         return open;

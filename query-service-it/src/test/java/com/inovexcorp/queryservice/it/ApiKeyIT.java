@@ -14,7 +14,7 @@ import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * QTT-issued API keys for the query routes (docs/administration.md#securing-the-query-endpoints): created by an admin, shown once, scoped to
+ * QTT-issued API keys for the query routes (docs/admin/security.md#securing-the-query-endpoints): created by an admin, shown once, scoped to
  * routes, revocable, and valid on /query only. Runs on stacks with and without sign-in.
  */
 class ApiKeyIT {

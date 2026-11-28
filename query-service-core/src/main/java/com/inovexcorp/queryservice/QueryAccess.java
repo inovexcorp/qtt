@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Who may call a query route ({@code /query/<routeId>}). Stored on the route; see docs/administration.md#securing-the-query-endpoints.
+ * Who may call a query route ({@code /query/<routeId>}). Stored on the route; see docs/admin/security.md#securing-the-query-endpoints.
  */
 public enum QueryAccess {
 

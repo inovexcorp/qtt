@@ -4,7 +4,8 @@ This guide covers building QTT from source and setting up a local development en
 
 ## Prerequisites
 
-- Java 25 (JDK)
+- Java 25 (JDK). `make build` uses the `java` and `mvn` on your `PATH`; with an older default JDK it fails with
+  `release version 25 not supported` (set `JAVA_HOME` to a JDK 25)
 - Apache Maven 3.6+
 - Node.js v26.13.1 (`query-service-web/.nvmrc`; with nvm: `nvm install && nvm use`)
 - Angular CLI 22.3 (installed by `npm ci` in `query-service-web`; use `npx ng`)
@@ -35,7 +36,7 @@ into the container image `inovexis/qtt:latest` using `query-service-app/src/main
 ### Configuration
 
 The application configuration is `query-service-app/src/main/resources/application.properties` (see the
-[Configuration Reference](configuration.md)). For example, the template location:
+[Configuration Reference](../reference/configuration.md)). For example, the template location:
 
 ```properties
 com.inovexcorp.queryservice.routebuilder.templateLocation=data/templates/
@@ -292,3 +293,17 @@ qtt/
 ├── compose.yml                    # Docker Compose for dependencies
 └── docs/                          # Documentation
 ```
+
+## Documentation site
+
+The documentation in `docs/` is published as a website with [Zensical](https://zensical.org/) (configuration in
+`mkdocs.yml`). To preview it while editing:
+
+```bash
+python3 -m venv .venv-docs && .venv-docs/bin/pip install zensical
+.venv-docs/bin/zensical serve        # http://localhost:8000/qtt/, reloads on save
+```
+
+Pages are plain Markdown and also read well on GitHub. Put images in `docs/images/` as WebP, and link pages with
+relative paths (`../admin/security.md#api-keys`). `docs/perf/` holds engineering measurements and is left out of the
+site.

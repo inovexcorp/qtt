@@ -18,7 +18,7 @@ calls routes must be updated. Plan the upgrade around that.
 ### Platform and performance
 
 QTT now runs on Camel Quarkus 3.40 (Camel 4.22, Hibernate ORM 7, Java 25, JVM mode) instead of Karaf with OSGi.
-Measured against the 1.0.52 Karaf image under the same conditions (`docs/perf/measurements.md`):
+Measured against the 1.0.52 Karaf image under the same conditions (`docs/perf/measurements.md` in the repository):
 
 | Metric                         | 1.x (Karaf)  | 2.0 (Quarkus) | Change            |
 |--------------------------------|--------------|---------------|-------------------|
@@ -66,7 +66,7 @@ Port 8888 is gone. This gives the query routes TLS, sign-in and access control, 
 - At startup QTT logs a warning with the number of open routes. The routes list marks each route open (globe) or
   authenticated (lock).
 
-Details: [Securing the Query Endpoints](administration.md#securing-the-query-endpoints).
+Details: [Securing the Query Endpoints](security.md#securing-the-query-endpoints).
 
 ### Single sign-on (OIDC) for the UI and management API
 
@@ -82,7 +82,7 @@ Details: [Securing the Query Endpoints](administration.md#securing-the-query-end
   with an IdP on a private CA (`OIDC_TRUSTSTORE_*`).
 - Sign-in is **off by default**, and startup logs a warning while it is off.
 
-Details: [Single Sign-On](administration.md#single-sign-on-oidc).
+Details: [Single Sign-On](security.md#single-sign-on-oidc).
 
 ### Web UI
 
@@ -137,8 +137,8 @@ See [API changes](#api-behaviour-changes) below for changes that can affect API 
 
 ### Bug fixes
 
-- Disabling a datasource now stops its routes. In 1.x routes checked the status from when they were built, so they
-  kept running.
+- Disabling a datasource now makes its routes refuse calls at once (`503`, status `DISABLED`). In 1.x routes checked
+  the status from when they were built, so they kept answering.
 - Posting an existing datasource ID used to delete its routes' database rows while the routes kept running, which
   left them undeletable and lost on restart. It now updates the datasource in place.
 - `GET /routes/{id}` returned `200` with an empty body for such orphaned routes. It now returns `404`.
@@ -209,7 +209,7 @@ or digit with `_`:
 COM_INOVEXCORP_QUERYSERVICE_SCHEDULER_CLEANMETRICS_MINUTESTOLIVE=60
 ```
 
-The full list of property names is in the [Configuration Reference](configuration.md#application-properties).
+The full list of property names is in the [Configuration Reference](../reference/configuration.md#any-other-property).
 
 ---
 
@@ -400,10 +400,10 @@ server {
 ```
 
 To keep the UI internal and expose only the query routes, route by path. See
-[Exposing only the query routes](administration.md#exposing-only-the-query-routes).
+[Exposing only the query routes](security.md#exposing-only-the-query-routes).
 
 If you use the live pages through a proxy, make sure it doesn't buffer `/queryrest/api/events`. See
-[Live updates through a reverse proxy](administration.md#live-updates-through-a-reverse-proxy). If it does, the UI
+[Behind a reverse proxy](installation.md#behind-a-reverse-proxy). If it does, the UI
 falls back to polling, which still works.
 
 ---
@@ -445,16 +445,22 @@ under 2.0 (new routes, API keys, edits) are lost by the restore, so roll back so
 ## Known limitations in 2.0
 
 - **No native image.** 2.0 ships as a JVM image only. Embedded Derby and the Redis client block a native build
-  (`docs/perf/phase8-native.md`).
+  (`docs/perf/phase8-native.md` in the repository).
 - **Uncached tail latency** on the internal benchmark is about 2 ms higher at p95 than 1.x. Throughput is unchanged.
 - **Health-check auto-stop doesn't auto-restart.** Routes stopped by `HEALTH_CHECK_FAILURE_THRESHOLD` stay stopped
   when the datasource recovers. Their `stopReason` is `HEALTH_CHECK`, and they can be restarted from the routes list
   or the quick actions bar.
 - **Sign-in has been tested with Keycloak only.** There is no break-glass local login when sign-in is on.
+- **Metrics don't count Graph Studio errors as failures.** A request that Graph Studio answers with an error, and that
+  QTT returns to the caller as `502`/`503`, is counted as a successful exchange. Watch for these in the logs.
+- **Editing a datasource starts its stopped routes.** Saving a datasource rebuilds its routes, and routes that were
+  stopped (by hand, by the health check, or for lack of a template) start serving again: the Routes page
+  shows them running while the API still reports them as stopped. Stop them again after changing a datasource.
+- **No unauthenticated health endpoint.** With sign-in on, probe an open route or the TCP port.
 
 ## See also
 
-- [Administration Guide](administration.md): deployment, TLS, volumes, sign-in, query security
-- [Configuration Reference](configuration.md): every environment variable and property
-- [API Reference](api-reference.md): the management API as of 2.0
+- [Installation](installation.md) and [Security](security.md): deployment, TLS, volumes, sign-in, query security
+- [Configuration Reference](../reference/configuration.md): every environment variable and property
+- [API Reference](../reference/api.md): the management API as of 2.0
 - [Troubleshooting](troubleshooting.md): 401/403 on routes, sign-in problems, logging

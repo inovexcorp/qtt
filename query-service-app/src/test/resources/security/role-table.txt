@@ -1,7 +1,7 @@
 # The role each management API method requires (paths relative to /queryrest). RoleTableTest fails if a REST
 # method is missing from this table, is listed with a different role, or is listed but no longer exists.
 # Roles: viewer < editor < admin (each includes the ones before it); authenticated = any signed-in user.
-# Keep in step with the role summary in docs/administration.md (Single Sign-On) and docs/api-reference.md.
+# Keep in step with the role summary in docs/admin/security.md (Single Sign-On) and docs/reference/api.md.
 # A few POSTs are viewer because they change nothing and the route page calls them when it opens: template
 # syntax check, template variable extraction, ontology cache warm-up.
 
