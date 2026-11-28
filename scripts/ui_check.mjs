@@ -92,7 +92,7 @@ const pages = [
   ['metrics', '#/metrics', 'Metrics'],
   ['datasources', '#/datasources', ds],
   ['config-datasource', `#/datasources/config-datasource/${ds}`, ds],
-  ['add-datasource', '#/datasources/add-datasource', null],
+  ['add-datasource', '#/datasources/add-datasource', 'New datasource'],
   ['routes', '#/routes', route],
   ['add-route', '#/routes/add', 'New route'],
   ['config-route', `#/routes/config-route/${route}`, route],
@@ -118,7 +118,7 @@ const domChecks = {
     return errs;
   },
   'config-datasource': ds => {
-    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item')].map(c => c.innerText.trim());
+    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item .crumb-label')].map(c => c.innerText.trim());
     return crumbs.join(' / ') === `Datasources / ${ds}` ? [] : [`breadcrumbs: ${crumbs.join(' / ')}`];
   },
   routes: () => {
@@ -130,12 +130,12 @@ const domChecks = {
     return errs;
   },
   'add-route': () => {
-    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item')].map(c => c.innerText.trim());
+    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item .crumb-label')].map(c => c.innerText.trim());
     return crumbs.join(' / ') === 'Routes / New route' ? [] : [`breadcrumbs: ${crumbs.join(' / ')}`];
   },
   'config-route': (ds, route) => {
     const errs = [];
-    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item')].map(c => c.innerText.trim());
+    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item .crumb-label')].map(c => c.innerText.trim());
     if (crumbs.join(' / ') !== `Routes / ${route}`) errs.push(`breadcrumbs: ${crumbs.join(' / ')}`);
     if (!document.querySelector('.cr-save')?.textContent?.includes('All changes saved')) errs.push('a freshly loaded route shows unsaved changes');
     return errs;

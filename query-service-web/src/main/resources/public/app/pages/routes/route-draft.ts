@@ -185,7 +185,8 @@ export class RouteDraft {
       accessPolicy: route.accessPolicy === 'open' || route.accessPolicy === 'authenticated' ? route.accessPolicy : 'default',
       requiredRoles: route.requiredRoles ?? '',
     });
-    this.layers.set([...layerIris]);
+    // Older servers stored "no layers" (all of them) as one blank layer
+    this.layers.set(layerIris.filter(iri => iri.trim() !== ''));
     this.markSaved();
     // Locals: loading clears the "loading" markers as it goes
     const datasourceId = this.loadingDatasource;

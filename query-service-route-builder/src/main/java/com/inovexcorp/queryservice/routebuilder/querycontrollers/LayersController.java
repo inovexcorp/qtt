@@ -96,7 +96,10 @@ public class LayersController {
         JSONArray uriArray = new JSONArray(json);
 
         for (Object uriObj : uriArray) {
-            layerService.add(new LayerAssociations(uriObj.toString(), routeService.getRoute(routeId)));
+            String uri = uriObj.toString().trim();
+            if (!uri.isEmpty()) {
+                layerService.add(new LayerAssociations(uri, routeService.getRoute(routeId)));
+            }
         }
         return Response.status(Response.Status.OK).build();
     }

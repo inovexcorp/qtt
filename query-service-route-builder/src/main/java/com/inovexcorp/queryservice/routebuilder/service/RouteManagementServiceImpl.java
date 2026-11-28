@@ -77,7 +77,7 @@ public class RouteManagementServiceImpl implements RouteManagementService {
         log.debug("Creating route with ID: {}", routeId);
 
         final CamelContext camelContext = contextManager.getDefaultContext();
-        final String[] layerList = layers.split(",");
+        final List<String> layerList = parseLayers(layers);
 
         Datasources datasource = dataSourceService.getDataSource(dataSourceId);
         CamelRouteTemplate template = new CamelRouteTemplate(routeId, routeParams, freemarker,
@@ -120,7 +120,7 @@ public class RouteManagementServiceImpl implements RouteManagementService {
                 routeId, template.getCacheEnabled(), template.getCacheTtlSeconds(), template.getCacheKeyStrategy());
 
         // Add route to Camel context
-        camelContext.addRoutes(camelKarafComponent.routeBuilder(template, layers));
+        camelContext.addRoutes(camelKarafComponent.routeBuilder(template, String.join(",", layerList)));
 
         // If the route exists in memory, delete it then re-create it
         if (routeService.routeExists(routeId)) {
@@ -147,6 +147,18 @@ public class RouteManagementServiceImpl implements RouteManagementService {
 
         log.info("Successfully created route: {}", routeId);
         return template;
+    }
+
+    /**
+     * The layer IRIs in a comma-separated list, trimmed, without blanks or repeats. No layers (an empty string) means
+     * the route queries all of the graphmart's layers; a plain split would turn it into one blank layer.
+     */
+    static List<String> parseLayers(String layers) {
+        if (layers == null) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(layers.split(",")).map(String::trim).filter(l -> !l.isEmpty()).distinct()
+                .toList();
     }
 
     /** The stored route's audit record (who created it), carried across the delete and re-create of a modify. */

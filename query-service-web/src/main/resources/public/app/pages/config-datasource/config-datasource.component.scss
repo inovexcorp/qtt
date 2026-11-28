@@ -1,5 +1,5 @@
 // One datasource. Shell, cards, tiles, table and live indicator come from styles/_surfaces.scss; this adds the
-// health summary, the connection form and the test result.
+// health summary and the usage section.
 
 $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -132,93 +132,7 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
-// --- Connection form ---------------------------------------------------------------------------------------------
-
-.ds-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem 1.25rem;
-  margin-top: 1.25rem;
-
-  @media (max-width: 700px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ds-form__wide {
-    grid-column: 1 / -1;
-  }
-}
-
-.ds-form__skeleton {
-  display: block;
-  height: 3.5rem;
-  margin-bottom: 1.25rem;
-  border-radius: 6px;
-}
-
-.ds-form__unit {
-  padding-right: 0.25rem;
-  color: var(--qtt-muted);
-}
-
-.ds-form__toggle {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.25rem 0 0.5rem;
-
-  .ds-form__toggle-hint {
-    margin: 0 0 0 3.25rem;
-    font-size: 0.8125rem;
-    color: var(--qtt-muted);
-  }
-}
-
-.ds-form__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--qtt-card-border);
-
-  .ds-form__spacer {
-    flex: 1;
-  }
-  .ds-form__dirty {
-    font-size: 0.8125rem;
-    color: var(--qtt-muted);
-  }
-}
-
-.ds-test {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  margin-top: 0.75rem;
-  padding: 0.75rem 1rem;
-  border-radius: 12px;
-  font-size: 0.875rem;
-  line-height: 1.375rem;
-
-  p { margin: 0; }
-  mat-icon { flex: none; }
-
-  &--success {
-    background: color-mix(in srgb, var(--qtt-good) 10%, var(--mat-sys-surface-container-lowest));
-    color: color-mix(in srgb, var(--qtt-good) 75%, black);
-    mat-icon { color: var(--qtt-good); }
-  }
-  &--error {
-    background: var(--mat-sys-error-container);
-    color: var(--mat-sys-on-error-container);
-    mat-icon { color: var(--mat-sys-error); }
-  }
-
-  .ds-test__message {
-    overflow-wrap: anywhere;
-  }
-}
+// --- Connection form: datasources/form/datasource-form.scss; the test result: connection-test-result.component ----
 
 // --- Usage -------------------------------------------------------------------------------------------------------
 
@@ -291,18 +205,7 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 .ds-detail.is-ready .ds-swap-in {
   animation: ds-swap-in 300ms $ease-out;
 }
-.ds-reveal {
-  animation: ds-reveal 350ms $ease-out;
-}
-.ds-conceal {
-  animation: ds-reveal 150ms ease-in reverse forwards;
-}
 
 @keyframes ds-swap-in {
   from { opacity: 0; transform: translateY(0.25rem); }
-}
-// A result opens downward from the buttons that asked for it.
-@keyframes ds-reveal {
-  from { opacity: 0; clip-path: inset(0 0 100% 0 round 12px); transform: translateY(-0.25rem); }
-  to { opacity: 1; clip-path: inset(0 0 0 0 round 12px); transform: none; }
 }

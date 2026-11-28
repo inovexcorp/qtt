@@ -25,25 +25,23 @@ A datasource represents your Altair Graph Studio graph database connection.
 1. **Navigate to Datasources**
     - Click "DataSources" in the left sidebar
 
-2. **Click "Add DataSource" button** (top right)
+2. **Click "Add datasource"** (top right). The New datasource page opens.
 
 3. **Fill in the form:**
-    - **DataSource ID**: `my-anzo-instance` (unique identifier)
+    - **Datasource ID**: `my-anzo-instance` (unique; letters, digits, dots, dashes and underscores; can't be changed later)
     - **URL**: Your Anzo GraphStudio URL (e.g., `https://anzo-server`)
-    - **Timeout**: `30` (seconds)
-    - **Max Query Header Length**: `1024`
-    - **Username**: Your Anzo username
-    - **Password**: Your Anzo password
-    - **Validate Certificate**: Check/uncheck based on your SSL setup
+    - **Username** and **Password**: The account QTT signs in with
+    - **Timeout**: Filled in as `30` (seconds)
+    - **Max query header length**: Filled in as `1024`
+    - **Validate HTTPS certificates**: On by default; turn it off only for test servers with self-signed certificates
 
-4. **Test Connection**
-    - Click the "Test Connection" button
-    - Wait for success message
+4. **Test connection**
+    - Click "Test connection"; the result appears under the button
 
-5. **Save**
-    - Click "Save" to create the datasource
+5. **Create**
+    - Click "Create datasource". The new datasource's page opens.
 
-The datasource card will appear showing status indicators.
+The datasource also appears on the Datasources page with its health status.
 
 ### Step 3: Create Your First Route
 
@@ -216,16 +214,13 @@ Each card shows:
 
 #### Adding a DataSource
 
-1. Click **"Add DataSource"** button (top-right)
-2. Fill in the modal form:
-    - DataSource ID (unique identifier)
-    - URL (Anzo GraphStudio endpoint)
-    - Timeout (seconds)
-    - Max Query Header Length
-    - Username and Password
-    - Validate Certificate checkbox
-3. Click **"Test Connection"** to verify connectivity
-4. Click **"Save"** to create the datasource
+1. Click **"Add datasource"** (top-right) to open the New datasource page
+2. Fill in its two sections, laid out like a datasource's own page:
+    - **Name**: the Datasource ID (unique; letters, digits, dots, dashes and underscores; can't be changed later)
+    - **Connection**: URL (Anzo GraphStudio endpoint), username and password, timeout (seconds, default 30), max
+      query header length (default 1024), and whether to validate HTTPS certificates
+3. Click **"Test connection"** to verify connectivity
+4. Click **"Create datasource"**; the new datasource's page opens. Leaving the page with something entered asks first.
 
 #### Configuring a DataSource
 

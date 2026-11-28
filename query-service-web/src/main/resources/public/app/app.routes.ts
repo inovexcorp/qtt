@@ -10,7 +10,7 @@ import { SettingsComponent } from './pages/settings/settings.component';
 export const routes: Routes = [
   { path: '', redirectTo: 'metrics', pathMatch: 'full' },
   {
-    path: 'datasources', component: DatasourcesComponent, data: { breadcrumb: 'Datasources' },
+    path: 'datasources', component: DatasourcesComponent, data: { breadcrumb: { label: 'Datasources', info: { icon: 'dns' } } },
     children: [
       { path: '', redirectTo: 'datasources', pathMatch: 'full' },
       {
@@ -19,12 +19,15 @@ export const routes: Routes = [
         // Labelled with the datasource's name by the page (breadcrumbLabel)
         data: { breadcrumb: { alias: DATASOURCE_CRUMB, label: 'Datasource' } }
       },
-      { path: 'add-datasource', component: AddDatasourceComponent, data: { breadcrumb: 'Add datasource' } }
+      {
+        path: 'add-datasource', component: AddDatasourceComponent, canDeactivate: [unsavedChangesGuard],
+        data: { breadcrumb: 'New datasource' }
+      }
     ]
   },
   {
     // Lazy: the list's filters, selection and live charts load with the page.
-    path: 'routes', data: { breadcrumb: 'Routes' },
+    path: 'routes', data: { breadcrumb: { label: 'Routes', info: { icon: 'dashboard' } } },
     loadComponent: () => import('./pages/routes/routes.component').then(m => m.RoutesComponent),
     children: [
       {
@@ -46,8 +49,8 @@ export const routes: Routes = [
   },
   // Lazy: keeps Chart.js out of the initial bundle (it loads with the page).
   {
-    path: 'metrics', data: { breadcrumb: 'Metrics' },
+    path: 'metrics', data: { breadcrumb: { label: 'Metrics', info: { icon: 'fact_check' } } },
     loadComponent: () => import('./pages/metrics/metrics.component').then(m => m.MetricsComponent),
   },
-  { path: 'settings', component: SettingsComponent, data: { breadcrumb: 'Settings' } },
+  { path: 'settings', component: SettingsComponent, data: { breadcrumb: { label: 'Settings', info: { icon: 'settings' } } } },
 ];

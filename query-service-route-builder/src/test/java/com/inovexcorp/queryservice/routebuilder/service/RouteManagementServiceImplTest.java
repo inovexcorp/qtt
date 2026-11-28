@@ -179,7 +179,6 @@ public class RouteManagementServiceImplTest {
 
         when(dataSourceService.getDataSource(anyString())).thenReturn(testDatasource);
         when(routeService.routeExists(routeId)).thenReturn(false);
-        when(routeService.getRoute(routeId)).thenReturn(testTemplate);
 
         // Act
         CamelRouteTemplate result = routeManagementService.createRoute(
@@ -187,7 +186,16 @@ public class RouteManagementServiceImplTest {
 
         // Assert
         assertNotNull(result);
-        verify(layerService, times(1)).add(any(LayerAssociations.class)); // Only one empty layer
+        // No layers means all of the graphmart's layers: nothing is stored (not one blank layer)
+        verify(layerService, never()).add(any(LayerAssociations.class));
+    }
+
+    @Test
+    public void testParseLayers_DropsBlanksAndRepeats() {
+        assertEquals(List.of(), RouteManagementServiceImpl.parseLayers(""));
+        assertEquals(List.of(), RouteManagementServiceImpl.parseLayers(null));
+        assertEquals(List.of(), RouteManagementServiceImpl.parseLayers(" , ,"));
+        assertEquals(List.of("http://a", "http://b"), RouteManagementServiceImpl.parseLayers(" http://a,,http://b,http://a "));
     }
 
     @Test

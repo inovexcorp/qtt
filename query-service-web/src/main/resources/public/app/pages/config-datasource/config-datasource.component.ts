@@ -41,6 +41,7 @@ import { ConfigDatasourceModalComponent, DatasourceChange, SaveDatasourceDialogD
 import { QuickActionsService } from '../../shared/quick-actions/quick-actions.service';
 import { QuickAction } from '../../shared/quick-actions/quick-action';
 import { confirm } from '../../shared/confirm-dialog/confirm-dialog.component';
+import { ConnectionTest, ConnectionTestResultComponent } from '../datasources/form/connection-test-result.component';
 
 /** The form's fields, labelled for the confirmation's list of changes. */
 const FIELD_LABELS: Record<string, string> = {
@@ -58,10 +59,10 @@ const WHOLE_NUMBER = Validators.pattern(/^\d+$/);
 @Component({
   selector: 'app-config-datasource',
   templateUrl: './config-datasource.component.html',
-  styleUrls: ['./config-datasource.component.scss'],
+  styleUrls: ['../datasources/form/datasource-form.scss', './config-datasource.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [MetricsLiveService, { provide: METRICS_HISTORY, useValue: false }],
-  imports: [ReactiveFormsModule, RouterLink, DecimalPipe, MatAnchor, MatButton, MatIconButton, MatIcon, MatTooltip, MatFormField,
+  imports: [ConnectionTestResultComponent, ReactiveFormsModule, RouterLink, DecimalPipe, MatAnchor, MatButton, MatIconButton, MatIcon, MatTooltip, MatFormField,
     MatLabel, MatInput, MatSuffix, MatError, MatHint, MatSlideToggle, MatProgressSpinner, MatTable, MatSort,
     MatColumnDef, MatHeaderCellDef, MatHeaderCell, MatSortHeader, MatCellDef, MatCell, MatHeaderRowDef, MatHeaderRow,
     MatRowDef, MatRow, MatNoDataRow, MatPaginator, AuditLineComponent, IfRoleDirective, TweenNumberDirective,
@@ -189,7 +190,7 @@ export class ConfigDatasourceComponent {
     return this.diff();
   });
 
-  protected readonly test = signal<{ state: 'idle' | 'testing' | 'success' | 'error'; message?: string }>({ state: 'idle' });
+  protected readonly test = signal<ConnectionTest>({ state: 'idle' });
 
   constructor() {
     this.table.filterPredicate = (row, term) => row.route.toLowerCase().includes(term);

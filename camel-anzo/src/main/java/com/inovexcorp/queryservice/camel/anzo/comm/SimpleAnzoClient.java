@@ -328,7 +328,7 @@ public class SimpleAnzoClient implements AnzoClient {
                 URLEncoder.encode(graphmartUri, StandardCharsets.UTF_8));
         // If layerUri's are specified, concatenate the URL with layers
         if (!layerUris.isEmpty()) {
-            List<String> layers = Arrays.asList(layerUris.split(","));
+            List<String> layers = Arrays.stream(layerUris.split(",")).map(String::trim).filter(l -> !l.isEmpty()).toList();
             for (int i = 0; i < layers.size(); i++) {
                 //First layer needs ? instead of &
                 String delimiter = (i == 0) ? "?" : "&";

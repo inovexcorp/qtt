@@ -20,7 +20,7 @@
         </div>
       }
       @default {
-        <!-- The route at a glance: state, endpoint, access, datasource, traffic -->
+        <!-- The route at a glance: state, access, datasource, traffic (the endpoint is on the Request card) -->
         <header class="cr-head" [attr.data-state]="state()">
           <div class="cr-head__top">
             <div class="cr-head__title">
@@ -47,9 +47,6 @@
                       </button>
                     </span>
                   }
-                  <button mat-stroked-button (click)="runTest()">
-                    <mat-icon>science</mat-icon>Test
-                  </button>
                   @if (sparqiEnabled()) {
                     <button mat-stroked-button (click)="toggleChat()" [class.is-on]="chatOpen()" [attr.aria-pressed]="chatOpen()">
                       <mat-icon>auto_awesome</mat-icon>SPARQi
@@ -78,11 +75,6 @@
           } @else {
             <p class="cr-desc">{{ stored()?.description || 'No description' }}</p>
             <div class="cr-meta">
-              <button class="cr-url" type="button" (click)="copyUrl()" [matTooltip]="'Copy ' + endpoint()">
-                <mat-icon aria-hidden="true">{{ access() === 'open' ? 'public' : 'lock' }}</mat-icon>
-                <span class="cr-url__text">{{ endpoint() }}</span>
-                <mat-icon class="cr-url__copy" aria-hidden="true">content_copy</mat-icon>
-              </button>
               <span class="cr-chip" [class.is-open]="access() === 'open'">
                 {{ access() === 'open' ? 'Open to anyone' : 'Signed-in callers' }}
               </span>
@@ -170,7 +162,7 @@
                 </div></div>
                 <div class="qtt-card__body">
                   <qtt-route-request-fields></qtt-route-request-fields>
-                  <app-endpoint-panel [baseUrl]="live?.baseUrl()" [routeId]="routeId()" [access]="access()" [methods]="methods()"></app-endpoint-panel>
+                  <app-endpoint-panel [baseUrl]="live?.baseUrl()" [routeId]="routeId()" [access]="access()" [methods]="methods()" [openable]="true"></app-endpoint-panel>
                 </div>
               </section>
 

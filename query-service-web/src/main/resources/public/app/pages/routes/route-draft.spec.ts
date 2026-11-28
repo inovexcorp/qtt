@@ -77,6 +77,15 @@ describe('RouteDraft', () => {
     expect(draft.dirty()).toBe(false); // back to the saved values
   });
 
+  it('loads "no layers" (all of them) stored by older servers as one blank layer as no layers', async () => {
+    const draft = create();
+    draft.load(saved, 'SELECT 1', ['']);
+    await settle();
+    expect(draft.layers()).toEqual([]);
+    expect(draft.toRequest().layers).toBe('');
+    expect(draft.dirty()).toBe(false);
+  });
+
   it('ignores the order of methods and layers', async () => {
     const draft = create();
     draft.load(saved, '', ['L1', 'L2']);

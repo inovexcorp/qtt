@@ -33,6 +33,43 @@ mat-toolbar {
   }
 }
 
+// Three columns so the quick actions field sits at the toolbar's true center, whatever the widths of the logo and
+// title on the left and the account button on the right. The outer columns are equal while their content fits; when
+// it doesn't (title showing on a mid-width screen) they keep their content and the middle column gives way, so the
+// field narrows and drifts off center instead of overlapping the title.
+.app-toolbar {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.3fr) minmax(max-content, 1fr);
+  // One full-height row, so the logo's height: 100% has a height to resolve against.
+  grid-template-rows: 100%;
+  align-items: center;
+  column-gap: 16px;
+
+  app-quick-actions-bar {
+    grid-column: 2;
+  }
+}
+
+.toolbar-start,
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+
+.toolbar-start {
+  grid-column: 1;
+}
+
+.toolbar-end {
+  grid-column: 3;
+  justify-content: flex-end;
+}
+
+.app-title {
+  white-space: nowrap;
+}
+
 // Active navigation item styling with faint purple
 .active-nav-item {
   background-color: rgba(123, 31, 162, 0.12) !important;
@@ -88,7 +125,8 @@ mat-list-item {
 }
 
 // The title gives way to the quick actions field on narrower screens.
-@media (max-width: 959.98px) {
+// Below this the title would crowd the centered quick actions field.
+@media (max-width: 1199.98px) {
   .app-title {
     display: none;
   }

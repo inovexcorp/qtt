@@ -6,7 +6,10 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatIconButton } from '@angular/material/button';
 
-/** A route's endpoint URL and a curl command to call it, each with a copy button. */
+/**
+ * A route's endpoint URL and a curl command to call it, each with a copy button. For a route that exists
+ * (`openable`), the URL is also a link that opens it in a new tab.
+ */
 @Component({
     selector: 'app-endpoint-panel',
     template: `
@@ -14,7 +17,14 @@ import { MatIconButton } from '@angular/material/button';
       <div class="endpoint-row">
         <mat-icon [matTooltip]="access === 'open' ? 'Open: no credentials needed' : 'Needs a token with qtt-query or an API key'">
         {{ access === 'open' ? 'public' : 'lock' }}</mat-icon>
-        <code class="endpoint-url">{{ url }}</code>
+        @if (openable) {
+          <code class="endpoint-url"><a [href]="url" target="_blank" rel="noopener noreferrer"
+            matTooltip="Open in a new tab">{{ url }}</a></code>
+          <a mat-icon-button [href]="url" target="_blank" rel="noopener noreferrer" matTooltip="Open in a new tab"
+            aria-label="Open the endpoint in a new tab"><mat-icon>open_in_new</mat-icon></a>
+        } @else {
+          <code class="endpoint-url">{{ url }}</code>
+        }
         <button mat-icon-button type="button" (click)="copy(url, 'URL')" matTooltip="Copy URL"><mat-icon>content_copy</mat-icon></button>
       </div>
       <div class="endpoint-row">
@@ -37,6 +47,8 @@ import { MatIconButton } from '@angular/material/button';
       font: 0.8125rem/1.5rem ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: var(--mat-sys-on-surface); }
     .endpoint-row .mat-mdc-icon-button { --mat-icon-button-state-layer-size: 36px; --mat-icon-button-icon-size: 18px;
       --mat-icon-button-icon-color: var(--qtt-muted); padding: 9px; flex: none; }
+    .endpoint-url a { color: var(--mat-sys-primary); text-decoration: none; }
+    .endpoint-url a:hover, .endpoint-url a:focus-visible { text-decoration: underline; text-underline-offset: 0.2em; }
     .endpoint-hint { font-size: 0.75rem; color: var(--qtt-muted); margin: 0 0.5rem 0.25rem 1.625rem; }
     .endpoint-hint code { font-size: 0.75rem; }
   `],
@@ -48,6 +60,8 @@ export class EndpointPanelComponent {
   @Input() routeId = '';
   @Input() access: 'open' | 'authenticated' = 'open';
   @Input() methods: string[] = ['GET'];
+  /** The route exists, so its URL can be opened. */
+  @Input() openable = false;
 
   constructor(private clipboard: Clipboard, private snackBar: MatSnackBar) {}
 

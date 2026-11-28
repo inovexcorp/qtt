@@ -2,9 +2,11 @@
 :host {
   display: flex;
   align-items: center;
-  flex: 0 1 440px;
   min-width: 0;
-  margin: 0 16px 0 8px;
+  // Centered in the app toolbar's middle column (app.component.scss), at most 520px wide.
+  justify-self: center;
+  width: 100%;
+  max-width: 520px;
 }
 
 .qa-trigger {
@@ -94,8 +96,9 @@ kbd {
 
 // Narrow screens: a search button; opening lays the field over the toolbar.
 :host(.narrow) {
-  flex: none;
-  margin: 0 4px;
+  width: auto;
+  // Just a search button on a phone: at the end of its column, by the account button.
+  justify-self: end;
 
   .qa-trigger {
     display: inline-flex;

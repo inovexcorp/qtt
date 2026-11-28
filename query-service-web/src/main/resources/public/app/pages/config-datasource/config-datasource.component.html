@@ -202,25 +202,7 @@
           </div>
         }
 
-        <div class="ds-form__wide" aria-live="polite">
-          @switch (test().state) {
-            @case ('success') {
-              <div class="ds-test ds-test--success" animate.enter="ds-reveal" animate.leave="ds-conceal">
-                <mat-icon aria-hidden="true">check_circle</mat-icon>
-                <p><strong>Connection succeeded.</strong> QTT signed in and read the server's graphmarts with these settings.</p>
-              </div>
-            }
-            @case ('error') {
-              <div class="ds-test ds-test--error" animate.enter="ds-reveal" animate.leave="ds-conceal">
-                <mat-icon aria-hidden="true">error_outline</mat-icon>
-                <div>
-                  <p><strong>Connection failed.</strong></p>
-                  <p class="ds-test__message">{{ test().message }}</p>
-                </div>
-              </div>
-            }
-          }
-        </div>
+        <qtt-connection-test-result class="ds-form__wide" [test]="test()"></qtt-connection-test-result>
       </form>
     </section>
 
