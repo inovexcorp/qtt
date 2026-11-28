@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators }
   from '@angular/forms';
 import { Router } from '@angular/router';
@@ -80,6 +80,8 @@ export class AddDatasourceComponent implements HasUnsavedChanges {
   /** Create was pressed: say what is missing. */
   protected readonly attempted = signal(false);
   private created = false;
+  /** The settings the current test result describes. */
+  private tested: string | null = null;
 
   protected readonly healthCheckEnabled = computed(() => this.live?.healthCheckEnabled() ?? true);
 
@@ -101,15 +103,21 @@ export class AddDatasourceComponent implements HasUnsavedChanges {
     return problems;
   });
 
+  /** Only the ids: the live list also changes with every health update, which shouldn't touch the form. */
+  private readonly takenIdList = computed(() => this.takenIds(),
+    { equal: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]) });
+
   constructor() {
     // The list of taken ids may arrive after a name was typed
     effect(() => {
-      this.live?.datasources();
+      this.takenIdList();
       untracked(() => this.form.controls.dataSourceId.updateValueAndValidity());
     });
-    // A test result describes the settings it tested; editing them makes it stale.
-    this.form.valueChanges.subscribe(() => {
-      if (this.test().state === 'success' || this.test().state === 'error') {
+    // A test result describes the settings it tested; editing them makes it stale. Revalidating (which also emits
+    // valueChanges) doesn't change them, so compare the settings rather than reacting to every emission.
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      const state = this.test().state;
+      if ((state === 'success' || state === 'error') && JSON.stringify(this.payload()) !== this.tested) {
         this.test.set({ state: 'idle' });
       }
     });
@@ -125,8 +133,10 @@ export class AddDatasourceComponent implements HasUnsavedChanges {
   }
 
   protected runTest(): void {
+    const settings = this.payload();
+    this.tested = JSON.stringify(settings);
     this.test.set({ state: 'testing' });
-    this.api.testDatasource(this.payload()).subscribe({
+    this.api.testDatasource(settings).subscribe({
       next: response => this.test.set(response?.status === 'success'
         ? { state: 'success' }
         : { state: 'error', message: response?.message || 'The server gave no reason.' }),
