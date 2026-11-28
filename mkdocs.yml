@@ -1,0 +1,98 @@
+site_name: Query Templating Tool
+site_description: Publish SPARQL queries against Altair Graph Studio as simple REST endpoints
+site_url: https://inovexcorp.github.io/qtt/
+repo_url: https://github.com/inovexcorp/qtt
+repo_name: inovexcorp/qtt
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2025&ndash;2026 RealmOne &middot; MIT License
+
+docs_dir: docs
+exclude_docs: |
+  perf/
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: purple
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: purple
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - navigation.instant
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+
+nav:
+  - Home: index.md
+  - Overview:
+      - Product Overview: overview/index.md
+      - Architecture: overview/architecture.md
+      - Key Concepts: overview/concepts.md
+  - User Guide:
+      - Getting Started: user-guide/getting-started.md
+      - Datasources: user-guide/datasources.md
+      - Working with Routes: user-guide/routes.md
+      - Writing Templates: user-guide/templates.md
+      - SPARQi Assistant: user-guide/sparqi.md
+      - Monitoring with Metrics: user-guide/metrics.md
+      - Search and Shortcuts: user-guide/search-and-shortcuts.md
+      - Settings: user-guide/settings.md
+  - Administration:
+      - Installation: admin/installation.md
+      - Security: admin/security.md
+      - Databases: admin/databases.md
+      - Caching: admin/caching.md
+      - SPARQi Setup: admin/sparqi.md
+      - Monitoring: admin/monitoring.md
+      - Troubleshooting: admin/troubleshooting.md
+      - Upgrading to 2.0: admin/upgrading-to-2.0.md
+  - Reference:
+      - Configuration: reference/configuration.md
+      - API: reference/api.md
+      - Glossary: reference/glossary.md
+  - Contributing:
+      - Development Setup: contributing/development-setup.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+validation:
+  links:
+    not_found: warn
+    anchors: warn
