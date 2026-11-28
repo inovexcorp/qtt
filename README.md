@@ -126,6 +126,7 @@ For detailed deployment options, see the [Administration Guide](docs/administrat
 | [SPARQi AI Assistant](docs/sparqi.md)                | Setup and usage of the AI-powered SPARQL assistant                            |
 | [Troubleshooting](docs/troubleshooting.md)           | Common issues, monitoring, logging, performance tuning                        |
 | [Advanced Topics](docs/advanced-topics.md)           | Database migration, high availability, backup/restore, security hardening     |
+| [Upgrading to 2.0](docs/upgrading-to-2.0.md)         | What's new in 2.0, breaking changes, and how to upgrade from 1.x              |
 
 ## System Requirements
 

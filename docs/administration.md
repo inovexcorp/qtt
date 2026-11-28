@@ -734,6 +734,8 @@ To expose QTT on other host ports, change the host side of the `-p` mapping (for
 
 ## Upgrading from QTT 1.x
 
+Full guide, including what changed and a step-by-step procedure: [Upgrading from QTT 1.x to 2.0](upgrading-to-2.0.md).
+
 QTT now runs on Camel Quarkus instead of Apache Karaf. Environment variables and the management API are unchanged,
 but **the query endpoints moved** from `http://<host>:8888/<route-id>` to `https://<host>:8443/query/<route-id>`
 (or `http://<host>:8080/query/<route-id>`), so applications and proxies that call routes must change their URLs:
