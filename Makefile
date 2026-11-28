@@ -8,7 +8,7 @@
         start_redis start_postgres start_mssql \
         stop_redis stop_postgres stop_mssql stop_databases \
         logs_redis logs_postgres logs_mssql \
-        clean test it gate measure
+        clean test it gate measure docs docs_build
 
 # ------------------------------------------------------------------------------
 # Variables
@@ -32,6 +32,11 @@ IMAGE := inovexis/qtt
 # Local runs work in query-service-app/target (the Derby database and templates go to ./data there) and use the
 # bundled development keystore unless KEYSTORE is set.
 LOCAL_KEYSTORE := ../src/main/etc/keystore
+
+# Documentation site: Zensical in a local virtualenv, pinned to the version the Docs workflow uses
+DOCS_VENV := .venv-docs
+ZENSICAL_VERSION := 0.1.4
+DOCS_ADDR ?= localhost:8000
 
 # Detect operating system and set platform-specific variables
 ifeq ($(OS),Windows_NT)
@@ -96,6 +101,10 @@ help:
 	@echo "  make it                 - Run the black-box regression suite against $(IMAGE):latest (Derby)"
 	@echo "  make gate               - Full regression gate: all databases, Redis, restart, UI, TLS"
 	@echo "  make measure            - Measure image size, cold start, memory and throughput (LABEL=name)"
+	@echo ""
+	@echo "Documentation Targets:"
+	@echo "  make docs               - Serve the docs site with live reload on http://$(DOCS_ADDR) (DOCS_ADDR=host:port)"
+	@echo "  make docs_build         - Build the docs site into site/"
 	@echo ""
 	@echo "Utility Targets:"
 	@echo "  make clean              - Remove build artifacts"
@@ -278,6 +287,17 @@ logs_mssql:
 # ==============================================================================
 # Utility Targets
 # ==============================================================================
+
+# Documentation site (mkdocs.yml + docs/); the virtualenv is created on first use
+$(DOCS_VENV)/bin/zensical:
+	python3 -m venv $(DOCS_VENV)
+	$(DOCS_VENV)/bin/pip install --quiet --disable-pip-version-check zensical==$(ZENSICAL_VERSION)
+
+docs: $(DOCS_VENV)/bin/zensical
+	$(DOCS_VENV)/bin/zensical serve --dev-addr $(DOCS_ADDR)
+
+docs_build: $(DOCS_VENV)/bin/zensical
+	$(DOCS_VENV)/bin/zensical build --clean
 
 # Remove all build artifacts
 clean:
