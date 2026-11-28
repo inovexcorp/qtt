@@ -36,16 +36,28 @@ const auth = oidc ? { Authorization: `Bearer ${await serviceToken()}` } : {};
 
 /** Signs in through the Keycloak form in this page's browser context; ends on the QTT page that was asked for. */
 async function signIn(page, user, hash = '#/metrics') {
-  await page.goto(`${base}/${hash}`, { waitUntil: 'networkidle0', timeout: 60000 });
+  await page.goto(`${base}/${hash}`, { waitUntil: 'networkidle2', timeout: 60000 });
   if (!page.url().startsWith(realm)) throw new Error(`expected the Keycloak login page, got ${page.url()}`);
   await page.type('#username', user);
   await page.type('#password', `${user}-pw`);
-  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0', timeout: 60000 }), page.click('#kc-login')]);
+  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 60000 }), page.click('#kc-login')]);
   if (!page.url().startsWith(base)) throw new Error(`sign-in as ${user} did not return to QTT: ${page.url()}`);
 }
 
 const visible = (page, text) => page.evaluate(t => [...document.querySelectorAll('button, a')]
   .some(b => b.offsetParent !== null && b.innerText.replace(/\s+/g, ' ').includes(t)), text);
+
+/** Opens the quick actions bar with Ctrl+K, optionally types, and lists the rows by group: { group: [labels] }. */
+async function quickActions(page, text = '') {
+  await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+  await page.waitForSelector('.qa-panel', { visible: true, timeout: 5000 });
+  // Typed straight after the shortcut, as a person would: the field must already have focus.
+  if (text) await page.keyboard.type(text);
+  await new Promise(r => setTimeout(r, 600)); // the route and datasource lists load on the first opening
+  return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.qa-group')].map(g => [
+    g.querySelector('.qa-group-label').textContent.trim(),
+    [...g.querySelectorAll('.qa-option-label')].map(o => o.textContent.trim())])));
+}
 
 const suffix = Math.random().toString(16).slice(2, 8);
 const ds = `ui-ds-${suffix}`;
@@ -80,9 +92,11 @@ const pages = [
   ['metrics', '#/metrics', 'Metrics'],
   ['datasources', '#/datasources', ds],
   ['config-datasource', `#/datasources/config-datasource/${ds}`, ds],
-  ['add-datasource', '#/datasources/add-datasource', null],
+  ['add-datasource', '#/datasources/add-datasource', 'New datasource'],
   ['routes', '#/routes', route],
+  ['add-route', '#/routes/add', 'New route'],
   ['config-route', `#/routes/config-route/${route}`, route],
+  ['config-route-test', `#/routes/config-route/${route}?tab=test`, 'Run test'],
   ['settings', '#/settings', null],
 ];
 
@@ -90,17 +104,41 @@ const pages = [
 const domChecks = {
   metrics: () => {
     const errs = [];
-    if (!document.querySelector('ngx-charts-number-card svg g.cell')) errs.push('number cards did not render');
-    if (!document.querySelector('ngx-charts-linear-gauge svg')) errs.push('gauge did not render');
+    const tiles = [...document.querySelectorAll('.qtt-tile')];
+    if (tiles.length !== 4) errs.push(`expected 4 summary tiles, found ${tiles.length}`);
+    if (document.querySelector('.qtt-tile__skeleton, .metrics-skeleton')) errs.push('metrics still loading');
+    if (/NaN/.test(document.body.innerText)) errs.push('page shows NaN');
+    if (document.querySelector('.qtt-banner, .metrics-status__icon--error')) errs.push('metrics failed to load');
+    const status = document.querySelector('.qtt-live')?.getAttribute('data-status');
+    if (status !== 'live') errs.push(`live status is ${status}, expected live`);
+    // Charts draw on canvas once a route has traffic; otherwise each card explains why it is empty.
+    for (const card of ['qtt-trend-card', 'qtt-exchanges-card', 'qtt-latency-card']) {
+      if (!document.querySelector(`${card} canvas, ${card} .metrics-status`)) errs.push(`${card} rendered nothing`);
+    }
     return errs;
   },
-  'config-datasource': () => {
-    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item')].map(c => c.innerText.trim());
-    return crumbs.join(' / ') === 'DataSources / Config-Datasource' ? [] : [`breadcrumbs: ${crumbs.join(' / ')}`];
+  'config-datasource': ds => {
+    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item .crumb-label')].map(c => c.innerText.trim());
+    return crumbs.join(' / ') === `Datasources / ${ds}` ? [] : [`breadcrumbs: ${crumbs.join(' / ')}`];
   },
-  'config-route': () => {
-    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item')].map(c => c.innerText.trim());
-    return crumbs.join(' / ') === 'Routes / Config-Route' ? [] : [`breadcrumbs: ${crumbs.join(' / ')}`];
+  routes: () => {
+    const errs = [];
+    if (document.querySelector('.rt-row--skeleton')) errs.push('routes still loading');
+    if (!document.querySelector('.rt-summary__headline')?.textContent?.match(/\d+ routes?/)) errs.push('no summary headline');
+    const status = document.querySelector('.qtt-live')?.getAttribute('data-status');
+    if (status !== 'live') errs.push(`live status is ${status}, expected live`);
+    return errs;
+  },
+  'add-route': () => {
+    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item .crumb-label')].map(c => c.innerText.trim());
+    return crumbs.join(' / ') === 'Routes / New route' ? [] : [`breadcrumbs: ${crumbs.join(' / ')}`];
+  },
+  'config-route': (ds, route) => {
+    const errs = [];
+    const crumbs = [...document.querySelectorAll('.xng-breadcrumb-item .crumb-label')].map(c => c.innerText.trim());
+    if (crumbs.join(' / ') !== `Routes / ${route}`) errs.push(`breadcrumbs: ${crumbs.join(' / ')}`);
+    if (!document.querySelector('.cr-save')?.textContent?.includes('All changes saved')) errs.push('a freshly loaded route shows unsaved changes');
+    return errs;
   },
 };
 
@@ -122,11 +160,15 @@ try {
     page.on('pageerror', e => errs.push(`pageerror: ${e.message}`));
     page.on('requestfailed', r => errs.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`));
     page.on('response', r => { if (r.status() >= 400) errs.push(`HTTP ${r.status()}: ${r.url()}`); });
-    await page.goto(`${base}/${hash}`, { waitUntil: 'networkidle0', timeout: 60000 });
+    // Live pages open one /api/events stream for all their feeds (a streaming request never shows in resource timing)
+    const streams = [];
+    page.on('request', r => { if (r.url().includes('/api/events?')) streams.push(r.url()); });
+    await page.goto(`${base}/${hash}`, { waitUntil: 'networkidle2', timeout: 60000 });
     await new Promise(r => setTimeout(r, 1500));
     const text = await page.evaluate(() => document.body.innerText);
     if (expectText && !text.includes(expectText)) errs.push(`expected text not found: ${expectText}`);
-    if (domChecks[name]) errs.push(...await page.evaluate(domChecks[name]));
+    if (domChecks[name]) errs.push(...await page.evaluate(domChecks[name], ds, route));
+    if (name === 'routes' && streams.length !== 1) errs.push(`expected one events stream, found ${streams.length}`);
     if (shots) {
       fs.mkdirSync(shots, { recursive: true });
       await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
@@ -137,11 +179,11 @@ try {
   }
 
   // Template editors: a syntax error is marked while typing (before saving), and the mark clears once fixed.
-  // add-route uses app-code-editor, config-route creates its editor itself; check both.
+  // Both pages use the same template editor component; check both.
   // [name, page, buttons/tabs to click (in order) to reveal the editor]
   const editors = [
-    ['config-route editor', `#/routes/config-route/${route}`, ['tab:Template Editor']],
-    ['add-route editor', '#/routes', ['.add-button', '.edit-btn']],
+    ['config-route editor', `#/routes/config-route/${route}`, ['#cr-tab-template']],
+    ['add-route editor', '#/routes/add', []],
   ];
   const selectAll = process.platform === 'darwin' ? 'Meta' : 'Control';
   for (const [name, hash, openSteps] of editors) {
@@ -152,7 +194,7 @@ try {
     // Monaco warns, and runs worker code on the UI thread, when it can't start its web workers.
     page.on('console', m => { if (/web worker|MonacoEnvironment/i.test(m.text())) errs.push(`console ${m.type()}: ${m.text()}`); });
     try {
-      await page.goto(`${base}/${hash}`, { waitUntil: 'networkidle0', timeout: 60000 });
+      await page.goto(`${base}/${hash}`, { waitUntil: 'networkidle2', timeout: 60000 });
       for (const step of openSteps) {
         if (step.startsWith('tab:')) {
           const label = step.slice(4);
@@ -176,12 +218,12 @@ try {
         await page.keyboard.type(text, { delay: 5 });
       };
       await replaceText('SELECT * WHERE { ?s ?p ?o }\n<#if x>');
-      await page.waitForSelector('.template-syntax-error', { timeout: 10000 });
+      await page.waitForSelector('.te__error', { timeout: 10000 });
       await page.waitForSelector('.monaco-editor .squiggly-error', { timeout: 10000 });
-      const banner = await page.$eval('.template-syntax-error', el => el.innerText);
+      const banner = await page.$eval('.te__error', el => el.innerText);
       if (!banner.includes('Line 2')) errs.push(`unexpected error banner: ${banner}`);
       await replaceText('SELECT * WHERE { ?s ?p ?o }');
-      await page.waitForSelector('.template-syntax-error', { hidden: true, timeout: 10000 });
+      await page.waitForSelector('.te__error', { hidden: true, timeout: 10000 });
       await page.waitForSelector('.monaco-editor .squiggly-error', { hidden: true, timeout: 10000 });
       // Suggestions: words from the text are offered, with codicon kind icons drawn from the codicon font.
       await page.keyboard.type('\nSEL', { delay: 5 });
@@ -236,7 +278,7 @@ try {
     };
     let step = 'open the route page';
     try {
-      await page.goto(`${base}/#/routes/config-route/${route}`, { waitUntil: 'networkidle0', timeout: 60000 });
+      await page.goto(`${base}/#/routes/config-route/${route}`, { waitUntil: 'networkidle2', timeout: 60000 });
       await new Promise(r => setTimeout(r, 1500));
       let text = await page.evaluate(() => document.body.innerText);
       if (!text.includes(`/query/${route}`)) errs.push('endpoint URL not shown on the route page');
@@ -253,22 +295,23 @@ try {
       text = await page.evaluate(() => document.body.innerText);
       if (!text.includes('Authorization: Bearer $QTT_TOKEN')) errs.push('curl example has no token header');
       step = 'save the route';
-      await page.click('#config-route-btn');
+      await reveal('#route-save');
+      await page.click('#route-save');
       await waitFor(async () => (await routeAccess()) === 'authenticated', 'the route to be saved as authenticated');
       const anonymous = (await fetch(`${queryBase}/${route}`)).status;
       if (anonymous !== 401) errs.push(`anonymous call to the closed route got ${anonymous}, expected 401`);
 
       step = 'check the routes list';
       // The routes list marks it.
-      await page.goto(`${base}/#/routes`, { waitUntil: 'networkidle0', timeout: 60000 });
+      await page.goto(`${base}/#/routes`, { waitUntil: 'networkidle2', timeout: 60000 });
       await new Promise(r => setTimeout(r, 1000));
-      const marked = await page.evaluate(r => [...document.querySelectorAll('tr')]
-        .some(tr => tr.innerText.includes(r) && tr.querySelector('[aria-label="Authenticated route"]')), route);
+      const marked = await page.evaluate(r => !!document.querySelector(
+        `.rt-row[data-route-id="${r}"] .rt-access[aria-label="Signed-in callers only"]`), route);
       if (!marked) errs.push('routes list does not mark the route as authenticated');
 
       step = 'create an API key';
       // Create an API key for it on the Settings page, call the route with it, then revoke it.
-      await page.goto(`${base}/#/settings?section=access`, { waitUntil: 'networkidle0', timeout: 60000 });
+      await page.goto(`${base}/#/settings?section=access`, { waitUntil: 'networkidle2', timeout: 60000 });
       await page.waitForSelector('app-api-keys .new-key-button', { visible: true, timeout: 10000 });
       await reveal('app-api-keys .new-key-button');
       await page.click('app-api-keys .new-key-button');
@@ -304,6 +347,35 @@ try {
     await page.close();
   }
 
+  // Quick actions bar: find the route from another page with the keyboard, then the route page's own actions.
+  {
+    const name = 'quick actions';
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    const errs = [];
+    page.on('pageerror', e => errs.push(`pageerror: ${e.message}`));
+    try {
+      await page.goto(`${base}/#/metrics`, { waitUntil: 'networkidle2', timeout: 60000 });
+      const found = await quickActions(page, route);
+      if (found['Routes']?.[0] !== route) errs.push(`searching "${route}" lists ${JSON.stringify(found)}`);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(r => document.querySelector('.cr-id')?.textContent?.trim() === r, { timeout: 20000 }, route)
+        .catch(() => errs.push(`Enter did not open the route page (at ${page.url()})`));
+      const onPage = await quickActions(page);
+      for (const label of ['Save route', 'Run test request', 'Copy endpoint URL']) {
+        if (!onPage['This page']?.includes(label)) errs.push(`route page actions lack "${label}": ${JSON.stringify(onPage['This page'])}`);
+      }
+      if (shots) await page.screenshot({ path: `${shots}/quick-actions.png` });
+      await page.keyboard.press('Escape');
+    } catch (e) {
+      errs.push(e.message);
+    }
+    console.log(`${errs.length ? 'FAIL' : 'PASS'} ${name}${errs.length ? '\n    ' + errs.join('\n    ') : ''}`);
+    problems.push(...errs.map(e => `${name}: ${e}`));
+    pages.push([name]);
+    await page.close();
+  }
+
   if (oidc) {
     // [name, check(page) -> list of problems], each in a fresh browser context (its own cookies)
     const checks = [
@@ -312,16 +384,42 @@ try {
         await signIn(page, 'viewer', '#/routes');
         const menu = await page.$eval('.user-button', b => b.innerText);
         if (!menu.includes('Vera Viewer')) errs.push(`user menu shows "${menu}"`);
-        if (await visible(page, 'Add Route')) errs.push('"Add Route" shown to a viewer');
+        if (await visible(page, 'Add route')) errs.push('"Add route" shown to a viewer');
+        if (await page.$('.rt-check, .rt-power')) errs.push('selection or start/stop shown to a viewer');
         const forbidden = [];
         page.on('response', r => { if (r.status() === 403) forbidden.push(r.url()); });
-        await page.goto(`${base}/#/routes/config-route/${route}`, { waitUntil: 'networkidle0', timeout: 60000 });
+        await page.goto(`${base}/#/routes/config-route/${route}`, { waitUntil: 'networkidle2', timeout: 60000 });
         await new Promise(r => setTimeout(r, 1500));
         if (!(await page.evaluate(() => document.body.innerText)).includes(route)) errs.push('route page did not load');
         if (await visible(page, 'Save')) errs.push('"Save" shown to a viewer');
-        await page.goto(`${base}/#/datasources`, { waitUntil: 'networkidle0', timeout: 60000 });
-        if (await visible(page, 'Add DataSource')) errs.push('"Add DataSource" shown to a viewer');
+        await page.goto(`${base}/#/datasources`, { waitUntil: 'networkidle2', timeout: 60000 });
+        if (await visible(page, 'Add datasource')) errs.push('"Add datasource" shown to a viewer');
         if (forbidden.length) errs.push(`opening pages as a viewer got 403 from: ${forbidden.join(', ')}`);
+        return errs;
+      }],
+      ['oidc quick actions follow the role', async page => {
+        const errs = [];
+        await signIn(page, 'viewer'); // the sign-in round trip drops the #fragment
+        await page.goto(`${base}/#/routes/config-route/${route}`, { waitUntil: 'networkidle2', timeout: 60000 });
+        await page.waitForFunction(r => document.querySelector('.cr-id')?.textContent?.trim() === r, { timeout: 20000 }, route);
+        let bar = await quickActions(page);
+        const viewerPage = JSON.stringify(bar['This page']);
+        if (viewerPage !== JSON.stringify(['Edit template', 'Copy endpoint URL'])) errs.push(`viewer's route page actions: ${viewerPage}`);
+        if (JSON.stringify(bar['Actions']) !== JSON.stringify(['Keyboard shortcuts', 'Sign out'])) errs.push(`viewer's actions: ${JSON.stringify(bar['Actions'])}`);
+        await page.keyboard.press('Escape');
+        await page.goto(`${base}/#/datasources/config-datasource/${ds}`, { waitUntil: 'networkidle2', timeout: 60000 });
+        bar = await quickActions(page);
+        if (JSON.stringify(bar['This page']) !== JSON.stringify(['Show usage'])) errs.push(`viewer's datasource page actions: ${JSON.stringify(bar['This page'])}`);
+        return errs;
+      }],
+      ['oidc quick actions for an editor', async page => {
+        const errs = [];
+        await signIn(page, 'editor');
+        await page.goto(`${base}/#/datasources/config-datasource/${ds}`, { waitUntil: 'networkidle2', timeout: 60000 });
+        await page.waitForFunction(d => document.body.innerText.includes(d), { timeout: 20000 }, ds);
+        const bar = await quickActions(page);
+        if (JSON.stringify(bar['This page']) !== JSON.stringify(['Run health check', 'Show usage'])) errs.push(`editor's datasource page actions: ${JSON.stringify(bar['This page'])}`);
+        if (JSON.stringify(bar['Actions']) !== JSON.stringify(['Add route', 'Keyboard shortcuts', 'Sign out'])) errs.push(`editor's actions: ${JSON.stringify(bar['Actions'])}`);
         return errs;
       }],
       ['oidc user without a role sees "no access"', async page => {
@@ -338,7 +436,7 @@ try {
         if (!session.length) return ['no q_session cookie after signing in'];
         for (const c of session) await page.deleteCookie({ name: c.name, url: base });
         // The next API call gets 499; the UI reloads, Keycloak's own session signs the user straight back in.
-        await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0', timeout: 60000 }),
+        await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 60000 }),
           page.evaluate(() => { window.location.hash = '#/datasources'; })]);
         await page.waitForFunction(d => document.body.innerText.includes(d), { timeout: 20000 }, ds).catch(() => {});
         const errs = [];
@@ -351,7 +449,7 @@ try {
         await page.click('.user-button');
         await page.waitForSelector('a[href="/logout"]', { visible: true, timeout: 5000 });
         await new Promise(r => setTimeout(r, 500)); // let the menu finish opening
-        await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0', timeout: 60000 }),
+        await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 60000 }),
           page.click('a[href="/logout"]')]);
         // Keycloak shows its login page again once QTT's post-logout redirect asks for a new session.
         return page.url().startsWith(realm) ? [] : [`after signing out, ended on ${page.url()}`];

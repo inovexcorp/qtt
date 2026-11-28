@@ -158,6 +158,22 @@ public class LayerServiceImplTest {
     }
 
     @Test
+    public void testGetLayerUris_LeavesOutBlankLayers() {
+        // Saving a route with no layers used to store one blank layer
+        jakarta.persistence.Query query = mock(jakarta.persistence.Query.class);
+        when(query.setParameter("route_Id", testRoute.getRouteId())).thenReturn(query);
+        when(query.getResultList()).thenReturn(Arrays.asList("", "http://layer1.example.com", " "));
+        when(jpaTemplate.txExpr(eq(TransactionType.Supports), any())).thenAnswer(invocation -> {
+            EmFunction function = invocation.getArgument(1);
+            return function.apply(entityManager);
+        });
+        when(entityManager.createQuery("select l.id.layerUri from LayerAssociations l where l.id.routeId = :route_Id"))
+                .thenReturn(query);
+
+        assertEquals(List.of("http://layer1.example.com"), layerService.getLayerUris(testRoute));
+    }
+
+    @Test
     public void testGetLayerUris_SingleLayer() {
         // Arrange
         List<String> expectedUris = Collections.singletonList("http://single-layer.example.com");

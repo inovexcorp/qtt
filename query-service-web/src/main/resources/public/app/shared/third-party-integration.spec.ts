@@ -1,16 +1,25 @@
 /*
  * Characterization tests for the third-party UI libraries, rendered for real (no NO_ERRORS_SCHEMA): ngx-markdown
- * (SPARQi chat), ngx-charts (Metrics, SPARQi metrics) and xng-breadcrumb. They pin what the app relies on so a
- * library upgrade that changes rendering or inputs fails here rather than in the browser.
+ * (SPARQi chat), ngx-charts (Metrics, SPARQi metrics), xng-breadcrumb, and Monaco's keyboard handling next to the
+ * quick actions bar. They pin what the app relies on so a library upgrade that changes rendering or inputs fails here
+ * rather than in the browser.
  */
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MarkdownComponent, provideMarkdown } from 'ngx-markdown';
 import { NgxChartsModule, ScaleType, Color } from '@swimlane/ngx-charts';
 import { BreadcrumbComponent } from 'xng-breadcrumb';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import * as monaco from 'monaco-editor';
+import { CodeEditorComponent } from './code-editor/code-editor.component';
+import { QuickActionsBarComponent } from './quick-actions/quick-actions-bar.component';
+import { breadcrumbLabel, ROUTE_CRUMB } from './breadcrumb-label';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 
 const SPARQI_REPLY = [
   '## Suggested query',
@@ -181,6 +190,16 @@ class Page {
 class BreadcrumbHost {
 }
 
+/** A page named after what it shows, as the route and datasource pages are. */
+@Component({ standalone: true, selector: 'test-named-page', changeDetection: ChangeDetectionStrategy.Eager, template: 'named' })
+class NamedPage {
+  // As the real pages do: the id is a signal, since the page is reused when only the id changes
+  private readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map(p => p.get('routeId') ?? '')), { initialValue: '' });
+  constructor() {
+    breadcrumbLabel(ROUTE_CRUMB, () => this.id());
+  }
+}
+
 describe('xng-breadcrumb (app toolbar)', () => {
   // The same shape as app-routing.module.ts: labels come from route data.
   const routes = [
@@ -191,7 +210,10 @@ describe('xng-breadcrumb (app toolbar)', () => {
         { path: 'datasources', component: Section, data: { breadcrumb: 'DataSources' }, children: [
             { path: 'config-datasource/:dataSourceId', component: Page, data: { breadcrumb: 'Config-Datasource' } }
           ] },
-        { path: 'metrics', component: Page, data: { breadcrumb: 'Metrics' } }
+        { path: 'metrics', component: Page, data: { breadcrumb: 'Metrics' } },
+        { path: 'named', component: Section, data: { breadcrumb: 'Routes' }, children: [
+            { path: ':routeId', component: NamedPage, data: { breadcrumb: { alias: ROUTE_CRUMB, label: 'Route' } } }
+          ] }
       ] }
   ];
 
@@ -207,6 +229,16 @@ describe('xng-breadcrumb (app toolbar)', () => {
     expect(crumbs(harness.routeNativeElement!)).toEqual(['Metrics']);
   });
 
+  it("labels a page's crumb with the name it shows, not the generic label", async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/named/people-search');
+    harness.detectChanges();
+    expect(crumbs(harness.routeNativeElement!)).toEqual(['Routes', 'people-search']);
+    await harness.navigateByUrl('/named/org-lookup');
+    harness.detectChanges();
+    expect(crumbs(harness.routeNativeElement!)).toEqual(['Routes', 'org-lookup']);
+  });
+
   it('links parent crumbs to their route and leaves the current one unlinked', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/datasources/config-datasource/d1');
@@ -214,5 +246,53 @@ describe('xng-breadcrumb (app toolbar)', () => {
     expect(items[0].querySelector('a')?.getAttribute('href')).toContain('/datasources');
     expect(items[1].querySelector('a')).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/datasources/config-datasource/d1');
+  });
+});
+
+@Component({
+  imports: [CodeEditorComponent, QuickActionsBarComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `<app-quick-actions-bar></app-quick-actions-bar>
+    <app-code-editor (editorInit)="editor = $event" style="display: block; height: 120px; width: 400px"></app-code-editor>`
+})
+class EditorWithBarHost {
+  editor?: monaco.editor.IStandaloneCodeEditor;
+}
+
+describe('Monaco editor and the quick actions bar', () => {
+  it('Cmd/Ctrl+K in the editor opens the bar; Monaco never sees the key (no chord starts)', async () => {
+    await TestBed.configureTestingModule({
+      imports: [EditorWithBarHost],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(EditorWithBarHost);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const editor = fixture.componentInstance.editor!;
+    const seenByMonaco: string[] = [];
+    editor.onKeyDown(e => seenByMonaco.push(e.browserEvent.key));
+    editor.focus();
+    const target = document.activeElement!;
+    expect(target.closest('.monaco-editor')).not.toBeNull();
+
+    // A plain key reaches Monaco, so the listener above works.
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }));
+    expect(seenByMonaco).toEqual(['a']);
+    // "/" is typing in the editor: Monaco gets it, the bar stays closed.
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }));
+    expect(seenByMonaco).toEqual(['a', '/']);
+
+    for (const init of [{ metaKey: true }, { ctrlKey: true }]) {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true, ...init }));
+    }
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(seenByMonaco).toEqual(['a', '/']);
+    const input = fixture.nativeElement.querySelector('app-quick-actions-bar input') as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    TestBed.inject(HttpTestingController).match(() => true).forEach(r => r.flush([]));
+    fixture.destroy();
+    fixture.nativeElement.remove();
   });
 });

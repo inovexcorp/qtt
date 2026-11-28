@@ -1,12 +1,17 @@
-<mat-toolbar color="primary">
+<mat-toolbar color="primary" class="app-toolbar">
+  <div class="toolbar-start">
+    @if (!auth.noAccess) {
+      <button (click)="drawer?.toggle()" mat-icon-button>
+        <mat-icon>menu</mat-icon>
+      </button>
+    }
+    <img class="logo" src="assets/logo.png" />
+    <span class="app-title">Query Templating Tool</span>
+  </div>
   @if (!auth.noAccess) {
-    <button (click)="drawer?.toggle()" mat-icon-button>
-      <mat-icon>menu</mat-icon>
-    </button>
+    <app-quick-actions-bar></app-quick-actions-bar>
   }
-  <img class="logo" src="assets/logo.png" />
-  <span>Query Templating Tool</span>
-  <div class="example-spacer"></div>
+  <div class="toolbar-end">
   @if (auth.user.authEnabled) {
     <button mat-button class="user-button" [matMenuTriggerFor]="userMenu" aria-label="Account">
       <mat-icon>account_circle</mat-icon>
@@ -23,6 +28,7 @@
       </a>
     </mat-menu>
   }
+  </div>
 </mat-toolbar>
 <app-qs-breadcrumb></app-qs-breadcrumb>
 

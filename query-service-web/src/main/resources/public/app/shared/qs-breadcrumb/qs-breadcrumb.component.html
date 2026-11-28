@@ -1,3 +1,14 @@
 <mat-toolbar color="primary">
-    <xng-breadcrumb separator="/"></xng-breadcrumb>
+    <xng-breadcrumb [separator]="separator">
+        <ng-container *xngBreadcrumbItem="let label; let info = info; let last = last">
+            @if (!last) {
+                <!-- A crumb before the last is a link back up to that page: say so with a back arrow. -->
+                <mat-icon class="crumb-back" aria-hidden="true">arrow_back</mat-icon>
+            } @else if (crumbIcon(info); as icon) {
+                <mat-icon class="crumb-icon" aria-hidden="true">{{ icon }}</mat-icon>
+            }
+            <span class="crumb-label" [attr.title]="last ? null : 'Back to ' + label">{{ label }}</span>
+        </ng-container>
+    </xng-breadcrumb>
+    <ng-template #separator><mat-icon class="crumb-separator">chevron_right</mat-icon></ng-template>
 </mat-toolbar>

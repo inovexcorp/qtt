@@ -33,9 +33,12 @@ public class LayerServiceImpl implements LayerService {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public List<String> getLayerUris(CamelRouteTemplate routeId) {
-        return jpa.txExpr(TransactionType.Supports, em -> em.createQuery("select l.id.layerUri from LayerAssociations l where l.id.routeId = :route_Id")
+        List<String> uris = jpa.txExpr(TransactionType.Supports, em -> em.createQuery("select l.id.layerUri from LayerAssociations l where l.id.routeId = :route_Id")
                 .setParameter("route_Id", routeId.getRouteId())
                 .getResultList());
+        // Saving a route with no layers used to store one blank layer; it means "all layers", so leave it out.
+        return uris.stream().filter(uri -> uri != null && !uri.isBlank()).toList();
     }
 }
