@@ -7,6 +7,24 @@ QTT provides comprehensive RESTful APIs for all functionality.
 All management endpoints are under `/queryrest/api`. Request and response bodies are JSON unless noted. Dates are
 epoch milliseconds unless noted.
 
+## Interactive docs (Swagger UI)
+
+Every running QTT describes its management API itself: Swagger UI at `/api-docs` (for example
+`https://qtt.example.com/api-docs`) lists every endpoint with its parameters, request and response bodies, and the QTT
+role it needs, and lets you try calls from the browser. The OpenAPI spec it is built from is at `/api-docs/openapi`
+(YAML; add `?format=json` for JSON), for client generators, Postman and similar tools. The spec always matches the
+version you are running, so prefer it over this page when they disagree.
+
+- **Opening it:** **API docs** in the user menu (your name at the top right, with sign-in on) or in the
+  [quick-actions bar](../user-guide/search-and-shortcuts.md) (Cmd/Ctrl+K, type "api"). Both open it in a new tab.
+- **Sign-in:** the same as the UI. With sign-in on, open it signed in and **Try it out** uses your browser session
+  (Swagger adds the `X-Requested-With` header the session needs); tools fetching the spec send a bearer token. With
+  sign-in off it is open, like the rest of the API.
+- **What's not in it:** the query routes (`/query/*`), which are created at runtime; see
+  [Query Execution API](#query-execution-api) below.
+- **Turning it off:** `QTT_API_DOCS_ENABLED=false` makes both paths answer `404` and removes the links from the UI
+  ([Configuration](configuration.md#api-docs)).
+
 ## Authentication and roles
 
 With sign-in off (the default), the API is open. With sign-in on (`OIDC_ENABLED=true`, see
@@ -36,11 +54,13 @@ GET /me
   "displayName": "Alice Example",
   "roles": ["qtt-viewer", "qtt-editor"],
   "authEnabled": true,
-  "logoutUrl": "/logout"
+  "logoutUrl": "/logout",
+  "apiDocsUrl": "/api-docs"
 }
 ```
 
-With sign-in off: `"username": "anonymous"`, every role, `"authEnabled": false`, `"logoutUrl": null`.
+With sign-in off: `"username": "anonymous"`, every role, `"authEnabled": false`, `"logoutUrl": null`. `apiDocsUrl` is
+`null` when the API docs are turned off (`QTT_API_DOCS_ENABLED=false`); the UI hides its links then.
 
 ## DataSources API
 

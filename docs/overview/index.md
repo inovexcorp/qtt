@@ -34,8 +34,8 @@ Callers never see SPARQL. Graph specialists can change or tune a query without t
 
 ## Key capabilities
 
-- **Routes without code.** Create, change, stop and clone query endpoints from the web UI or the REST API. Changes
-  take effect immediately, with no restart or redeployment.
+- **Routes without code.** Create, change, stop and clone query endpoints from the web UI or the REST API (with
+  built-in Swagger docs). Changes take effect immediately, with no restart or redeployment.
 - **Template editor.** FreeMarker templates with syntax highlighting, completion of ontology classes and properties,
   syntax checking as you type, and a Test tab that runs the route as you edit it.
 - **SPARQi assistant (optional).** An LLM assistant that knows your route's ontology and template, explains and

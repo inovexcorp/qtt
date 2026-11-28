@@ -25,6 +25,11 @@ QTT opens on the **Metrics** page. The menu button (☰) at the top left opens t
 **Routes**, **Datasources** and **Settings**. The search field in the middle of the top bar finds anything in QTT
 (see [Search and Shortcuts](search-and-shortcuts.md)), and your name at the top right shows who you are signed in as.
 
+Click your name to open the user menu. It shows your username and QTT role, **API docs** (the management API's
+interactive reference, in a new tab; see [API Reference](../reference/api.md#interactive-docs-swagger-ui)) and
+**Sign out**. With sign-in off there is no user menu; find **API docs** in the search field instead. If your
+administrator turned the API docs off, the item isn't shown.
+
 ## Step 2: Connect a datasource
 
 A **datasource** tells QTT how to reach a Graph Studio server.

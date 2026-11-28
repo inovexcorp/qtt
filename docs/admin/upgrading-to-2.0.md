@@ -107,6 +107,8 @@ The UI was upgraded (Angular 18 → 22, esbuild, initial bundle 5.5 MB → 1.6 M
 
 ### API improvements
 
+- **Swagger UI at `/api-docs`** and the OpenAPI spec at `/api-docs/openapi`, linked from the user menu and the
+  quick-actions bar (`QTT_API_DOCS_ENABLED=false` turns them off).
 - `GET /queryrest/api/me`: the current user and their roles.
 - `POST /queryrest/api/routes/template/validate`: checks template syntax without saving.
 - `GET /queryrest/api/events`: server-sent events (`datasources` and `metrics` topics).

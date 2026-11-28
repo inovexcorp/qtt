@@ -268,7 +268,7 @@ server {
         proxy_set_header X-Forwarded-Proto https;
     }
 
-    # UI and management API: staff only
+    # UI, management API and API docs (/api-docs): staff only
     location / {
         allow 10.0.0.0/8;
         deny all;

@@ -64,7 +64,7 @@ The management API and the query routes share one HTTP listener: port 8443 (HTTP
 | **Query routes** | One Apache Camel route per QTT route, created and replaced at runtime as routes are saved |
 | **Template renderer** | Sandboxed FreeMarker that turns a request into SPARQL; also checks template syntax for the editor |
 | **Anzo client** | Sends SPARQL to Graph Studio, lists graphmarts and layers, and reads ontologies for autocompletion |
-| **Management API** | REST API under `/queryrest/api` used by the UI and by automation |
+| **Management API** | REST API under `/queryrest/api` used by the UI and by automation, described as OpenAPI with Swagger UI at `/api-docs` |
 | **Health checker** | Checks every datasource on a schedule; can stop routes after repeated failures |
 | **Metrics** | Collects per-route exchange counts and timings every minute and keeps a 30-minute history |
 | **Live events** | Pushes datasource health and route metrics to open browser pages (server-sent events) |

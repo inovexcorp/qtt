@@ -43,6 +43,10 @@ reason (for example "Caching is off for this route").
 
 Clearing all caches, disabling a datasource and deleting ask for confirmation first.
 
+**API docs** opens the management API's interactive reference (Swagger UI) in a new tab; it also matches "swagger",
+"openapi" and "rest". It's the way in when sign-in is off and there's no user menu, and it's hidden when your
+administrator turned the API docs off. See [API Reference](../reference/api.md#interactive-docs-swagger-ui).
+
 ## Keyboard shortcuts
 
 Press **?** anywhere outside a field to see every shortcut.

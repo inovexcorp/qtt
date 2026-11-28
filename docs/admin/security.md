@@ -125,7 +125,11 @@ same sign-in as the UI, and each operation lists the QTT role it requires. Signe
 session (Swagger adds the `X-Requested-With` header). Tools that read the spec, such as client generators or
 Postman, fetch `/api-docs/openapi` with a bearer token as above. The query routes (`/query/*`) aren't described there.
 It's linked from the user menu and the quick-actions bar. Set `QTT_API_DOCS_ENABLED=false` to turn the docs off
-(the links disappear too).
+(the links disappear too). With sign-in off, the docs are as open as the API itself.
+
+The docs list every endpoint, parameter and required role, but never data or secrets. Turn them off if you'd rather
+not publish the API's shape to everyone who can reach the UI. Behind a reverse proxy, `/api-docs` falls under the
+same rules as the UI (see the [nginx example](installation.md#behind-a-reverse-proxy)).
 
 ### If the identity provider is down
 

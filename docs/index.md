@@ -18,7 +18,7 @@ curl "https://qtt.example.com/query/books-search?author=butler&limit=10"
 | **Write queries** with templates | [Writing Templates](user-guide/templates.md) |
 | **Run** QTT: install, secure, monitor and upgrade it | [Installation](admin/installation.md), [Security](admin/security.md) |
 | **Upgrade** from QTT 1.x | [Upgrading to 2.0](admin/upgrading-to-2.0.md) |
-| **Integrate** with the API or configure every setting | [API Reference](reference/api.md), [Configuration Reference](reference/configuration.md) |
+| **Integrate** with the API or configure every setting | [API Reference](reference/api.md) (and Swagger UI at `/api-docs` on your QTT), [Configuration Reference](reference/configuration.md) |
 | **Build** QTT from source | [Development Setup](contributing/development-setup.md) |
 
 ## Try it in one command

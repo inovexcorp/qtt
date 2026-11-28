@@ -38,7 +38,10 @@ with `?format=json`, YAML otherwise). Both sit behind the same sign-in as the UI
 
 | Variable | Default | Description |
 |---|---|---|
-| `QTT_API_DOCS_ENABLED` | `true` | Serve Swagger UI and the OpenAPI spec. `false`: both answer `404` |
+| `QTT_API_DOCS_ENABLED` | `true` | Serve Swagger UI and the OpenAPI spec. `false`: both answer `404`, and the **API docs** links in the user menu and quick-actions bar are hidden |
+
+Read at startup; restart QTT after changing it. What's in the docs and how to use them:
+[API Reference](api.md#interactive-docs-swagger-ui).
 
 ## Sign-in (OIDC)
 
