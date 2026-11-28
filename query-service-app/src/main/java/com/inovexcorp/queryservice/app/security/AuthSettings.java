@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * Sign-in settings that QTT's own security code needs (the OIDC client itself is configured through
- * {@code quarkus.oidc.*}). See docs/oidc-sso-plan.md.
+ * {@code quarkus.oidc.*}). See docs/administration.md#single-sign-on-oidc.
  */
 @ApplicationScoped
 public class AuthSettings {

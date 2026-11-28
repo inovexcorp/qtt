@@ -1,6 +1,6 @@
 # Web upgrade log
 
-Results of the checks in [web-upgrade-plan.md](../web-upgrade-plan.md), one entry per step. Builds and tests ran on the
+Results of the checks in the web UI toolchain upgrade plan (removed from docs/; see git history), one entry per step. Builds and tests ran on the
 development Mac (arm64, Chrome 158). Bundle sizes come from `ng build` (production): "initial" is raw / estimated
 transfer. The gate (`scripts/gate.sh`) ran in a separate worktree for each phase's last commit, after a full
 `mvn install` (1210 Java unit and app tests each time) and an image build.

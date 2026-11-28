@@ -293,7 +293,7 @@ it:
 	-scripts/stack.sh it
 	scripts/stack.sh down
 
-# Full regression gate (all databases, Redis, restart, UI, TLS); see docs/quarkus-migration-plan.md
+# Full regression gate (all databases, Redis, restart, UI, TLS); see scripts/gate.sh
 gate:
 	scripts/gate.sh $(IMAGE):latest
 

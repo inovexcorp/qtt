@@ -14,7 +14,7 @@ import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Who may call a query route (docs/query-auth-plan.md): each route is open or authenticated, authenticated routes
+ * Who may call a query route (docs/administration.md#securing-the-query-endpoints): each route is open or authenticated, authenticated routes
  * take OIDC tokens with qtt-query (plus the route's required roles), and refused callers get 401/403, never a redirect.
  * The token cases run on stacks with sign-in (QTT_OIDC=true), against the Keycloak test realm.
  */

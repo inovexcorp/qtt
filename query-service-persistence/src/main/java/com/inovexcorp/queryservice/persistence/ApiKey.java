@@ -12,7 +12,7 @@ import lombok.Data;
 import java.util.Date;
 
 /**
- * An API key for the query routes (docs/query-auth-plan.md). The key itself ({@code qtt_<id>_<secret>}) is shown once
+ * An API key for the query routes (docs/administration.md#securing-the-query-endpoints). The key itself ({@code qtt_<id>_<secret>}) is shown once
  * when it is created; only the SHA-256 of its secret part is stored.
  */
 @Data

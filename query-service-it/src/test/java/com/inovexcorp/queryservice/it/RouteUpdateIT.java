@@ -23,7 +23,7 @@ import static com.inovexcorp.queryservice.it.Qtt.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Callers of a route that is being changed (docs/query-auth-plan.md): the Camel route is replaced, and for that moment
+ * Callers of a route that is being changed (docs/administration.md#securing-the-query-endpoints): the Camel route is replaced, and for that moment
  * callers get 503 with Retry-After ("try again") instead of 401/404/500, under the route's access setting. Clients
  * keep calling the route while it is changed repeatedly; every answer must be 200, or 503 with Retry-After.
  */
