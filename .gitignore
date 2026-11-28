@@ -36,3 +36,7 @@ query-service-app/data/database/
 
 #Python
 __pycache__/
+
+# Documentation site build output and tooling
+site/
+.venv-docs/

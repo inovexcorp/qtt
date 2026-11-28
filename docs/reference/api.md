@@ -4,19 +4,23 @@ QTT provides comprehensive RESTful APIs for all functionality.
 
 **Base URL:** `https://localhost:8443/queryrest/api` (or over plain HTTP: `http://localhost:8080/queryrest/api`)
 
-**Authentication:** none by default. With sign-in on (`OIDC_ENABLED=true`, see
-[Single Sign-On](administration.md#single-sign-on-oidc)), every call needs a bearer token from the identity provider
-(`Authorization: Bearer <token>`), or the browser session the UI uses. Unauthenticated calls get `302` (to the
-login page) or, with `X-Requested-With: JavaScript`, `499`. Calls the user's role does not allow get `403`.
+All management endpoints are under `/queryrest/api`. Request and response bodies are JSON unless noted. Dates are
+epoch milliseconds unless noted.
 
-**Roles:** each endpoint needs `qtt-viewer`, `qtt-editor` or `qtt-admin` (each includes the ones before it). Reads
-need viewer; route, template, test and SPARQi changes need editor; datasource changes, `POST /datasources/test` and
-`DELETE /routes/cache` need admin. The authoritative list is
-`query-service-app/src/test/resources/security/role-table.txt`, which a test checks against the code. With sign-in
-off, everyone has every role.
+## Authentication and roles
 
-**Who changed what:** routes and datasources include a read-only `audit` object (`createdBy`, `createdAt`,
-`modifiedBy`, `modifiedAt`) recording changes made through the API. It is absent for rows created before 2.0.
+With sign-in off (the default), the API is open. With sign-in on (`OIDC_ENABLED=true`, see
+[Single sign-on](../admin/security.md#single-sign-on-oidc)), every call needs a bearer token from the identity
+provider (`Authorization: Bearer <token>`) or the browser session the UI uses. Unauthenticated calls get `302` (to
+the sign-in page) or, with `X-Requested-With: JavaScript`, `499`. Calls the user's role doesn't allow get `403`.
+
+Each endpoint needs `qtt-viewer`, `qtt-editor` or `qtt-admin` (each includes the ones before it): reads need viewer;
+route, template, test and SPARQi changes need editor; datasource changes, connection tests, API keys and clearing
+every cache need admin. The authoritative list is `query-service-app/src/test/resources/security/role-table.txt` in
+the repository, which a test checks against the code. With sign-in off, everyone has every role.
+
+Routes and datasources include a read-only `audit` object (`createdBy`, `createdAt`, `modifiedBy`, `modifiedAt`),
+absent for rows created before 2.0.
 
 ### Current User
 
@@ -37,8 +41,6 @@ GET /me
 ```
 
 With sign-in off: `"username": "anonymous"`, every role, `"authEnabled": false`, `"logoutUrl": null`.
-
-**Content-Type:** `application/json` for request/response bodies
 
 ## DataSources API
 
@@ -154,9 +156,10 @@ PUT /datasources/{dataSourceId}/disable
 ### Health
 
 ```bash
-POST /datasources/{dataSourceId}/healthcheck   # check now
+POST /datasources/{dataSourceId}/healthcheck   # check now (editor)
 GET  /datasources/{dataSourceId}/health        # status and recent history
-GET  /datasources/health/summary               # counts for all datasources
+GET  /datasources/health/summary               # every datasource with its health
+GET  /datasources/health/config                # health-check settings in effect
 ```
 
 ## Routes API
@@ -303,109 +306,61 @@ POST /routes/clone/{routeId}
 Creates a copy with ID `{routeId}Clone`, or `{routeId}Clone2`, `{routeId}Clone3`… when that is taken (cloning
 twice used to overwrite the first copy). Returns `201` with `{ "routeId": "...", "endpointUrl": "..." }`.
 
-## GraphMarts and Layers API
+## Graphmarts and Layers API
 
-### Get GraphMarts for DataSource
+Read live from Graph Studio, for the route editor.
 
 ```bash
-GET /datasources/{datasourceId}/graphmarts
+GET /anzo/graphmarts/{datasourceId}
+GET /anzo/layers/{datasourceId}?graphmartUri={graphmartIri}
 ```
 
-**Response:**
+Both return an array of `{ "iri", "title", "active" }` (`active` is the string `"true"` or `"false"`):
 
 ```json
-[
-  {
-    "uri": "http://example.org/graphmart1",
-    "label": "GraphMart 1",
-    "status": "active"
-  }
-]
+[ { "iri": "http://cambridgesemantics.com/Graphmart/bookstore", "title": "Book Store Catalog", "active": "true" } ]
 ```
 
-### Get Layers for GraphMart
+A route's layers:
 
 ```bash
-GET /layers?graphMartUri={graphMartUri}&datasourceId={datasourceId}
+GET    /layers/{routeId}      # array of layer IRIs
+POST   /layers/{routeId}      # body: array of layer IRIs (editor)
+DELETE /layers/{routeId}      # remove all (editor)
 ```
 
-**Response:**
+## Metrics
+
+Live counters of every route's Camel route, since it was last started (viewer).
+
+```bash
+GET /metrics/routes                    # { "metrics": [ ... ] } for every route
+GET /metrics/routes/{datasourceId}     # { "metrics": [ ... ] } for one datasource's routes
+GET /metrics/route/{routeId}           # one route's metrics object
+GET /metrics/route/persisted           # { "metrics": [ ... ] } stored samples, one per route per minute
+```
+
+A metrics object:
 
 ```json
-[
-  {
-    "uri": "http://example.org/layer1",
-    "label": "Layer 1",
-    "status": "active"
-  }
-]
+{
+  "route": "books-search",
+  "exchangesCompleted": 17950,
+  "exchangesFailed": 0,
+  "exchangesInflight": 0,
+  "exchangesTotal": 17950,
+  "uptime": "36m9s",
+  "meanProcessingTime": 12,
+  "minProcessingTime": 0,
+  "maxProcessingTime": 104,
+  "totalProcessingTime": 215400,
+  "state": "Started",
+  "timeStamp": null
+}
 ```
 
-### Get Layers for Route
-
-```bash
-GET /routes/{routeId}/layers
-```
-
-## Metrics API
-
-### Get All Route Metrics
-
-```bash
-GET /metrics
-```
-
-**Response:**
-
-```json
-[
-  {
-    "routeId": "people-search",
-    "processingTime": {
-      "min": 45,
-      "max": 320,
-      "mean": 127
-    },
-    "exchanges": {
-      "completed": 1543,
-      "failed": 12,
-      "total": 1555,
-      "inflight": 0
-    },
-    "state": "Started",
-    "uptime": 86400000
-  }
-]
-```
-
-### Get Metrics for Specific Route
-
-```bash
-GET /metrics/routes/{routeId}
-```
-
-### Get Metrics for DataSource
-
-```bash
-GET /metrics/datasources/{datasourceId}
-```
-
-### Get Historical Metrics
-
-```bash
-GET /metrics/history?routeId={routeId}&metric={metricName}&from={timestamp}&to={timestamp}
-```
-
-**Metric Names:**
-
-- `totalProcessingTime`
-- `minProcessingTime`
-- `maxProcessingTime`
-- `meanProcessingTime`
-- `completedExchanges`
-- `totalExchanges`
-- `inflightExchanges`
-- `failedExchanges`
+Times are milliseconds; `meanProcessingTime` is `-1` before the first exchange. `timeStamp` is set on stored samples
+(local date-time). Stored samples are kept for 30 minutes by default.
 
 ## Live Events API
 
@@ -433,36 +388,36 @@ GET /events/metrics?datasource={datasourceId}&history=false
 
 ## Settings API
 
-### Get System Information
+### System information
 
 ```bash
-GET /settings
+GET /settings/sysinfo
 ```
-
-**Response:**
 
 ```json
-{
-  "version": "1.0.0",
-  "uptime": 86400000,
-  "database": {
-    "type": "PostgreSQL JDBC Driver",
-    "url": "jdbc:postgresql://localhost:5432/qtt"
-  },
-  "stats": {
-    "totalDataSources": 3,
-    "totalRoutes": 12
-  },
-  "ontologyCache": {
-    "size": 12,
-    "hitCount": 543,
-    "missCount": 67,
-    "hitRate": 0.89,
-    "evictionCount": 3,
-    "totalLoadTime": 45678
-  }
-}
+{ "version": "2.0.0", "uptime": "0 days, 3 hours, 12 min", "datasourceType": "PostgreSQL",
+  "datasourceUrl": "jdbc:postgresql://db.example.com:5432/qtt" }
 ```
+
+`datasourceType` is `Apache Derby`, `PostgreSQL` or `Microsoft SQL Server`, detected from the connection in use.
+
+### Counts
+
+```bash
+GET /settings/stats      # { "routes": 11, "datasources": 5 }
+```
+
+### Ontology cache statistics
+
+```bash
+GET /ontology/cache/statistics
+```
+
+```json
+{ "size": 2, "hitCount": 24, "missCount": 2, "hitRate": 0.92, "evictionCount": 0, "totalLoadTime": 44764499 }
+```
+
+`totalLoadTime` is in nanoseconds.
 
 ### Get Single Sign-On Configuration
 
@@ -501,7 +456,7 @@ every restart and aren't shared between instances). With sign-in off, `enabled` 
 ## API Keys API
 
 API keys for the query routes; all endpoints need the admin role. See
-[Administration Guide](administration.md#api-keys).
+[Administration Guide](../admin/security.md#api-keys).
 
 ### List API Keys
 
@@ -561,7 +516,7 @@ Each route is served at `/query/<route-id>` on the same server as the UI and thi
 
 Authenticated routes need `Authorization: Bearer <token>`, where the token is an OIDC access token carrying
 `qtt-query` or a QTT API key; open routes need nothing. See
-[Securing the Query Endpoints](administration.md#securing-the-query-endpoints).
+[Securing the Query Endpoints](../admin/security.md#securing-the-query-endpoints).
 
 ```bash
 curl -k -H "Authorization: Bearer $QTT_TOKEN" "https://localhost:8443/query/people-search?name=john"
@@ -658,20 +613,18 @@ Template errors never call Anzo. Responses don't echo request headers; the `anzo
 
 Endpoints for managing Redis query result cache.
 
-**Base URL:** `http://localhost:8080/queryrest/api/routes`
-
 ### Clear Cache for Specific Route
 
 Delete all cached query results for a specific route.
 
 ```bash
-DELETE /queryrest/api/routes/{routeId}/cache
+DELETE /routes/{routeId}/cache   # editor
 ```
 
 **Example:**
 
 ```bash
-curl -X DELETE "http://localhost:8080/queryrest/api/routes/people-search/cache"
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "https://qtt.example.com/queryrest/api/routes/people-search/cache"
 ```
 
 **Success Response (200 OK):**
@@ -705,13 +658,13 @@ curl -X DELETE "http://localhost:8080/queryrest/api/routes/people-search/cache"
 Delete all cached query results for all routes.
 
 ```bash
-DELETE /queryrest/api/routes/cache
+DELETE /routes/cache   # admin
 ```
 
 **Example:**
 
 ```bash
-curl -X DELETE "http://localhost:8080/queryrest/api/routes/cache"
+curl -X DELETE -H "Authorization: Bearer $TOKEN" "https://qtt.example.com/queryrest/api/routes/cache"
 ```
 
 **Success Response (200 OK):**
@@ -728,13 +681,13 @@ curl -X DELETE "http://localhost:8080/queryrest/api/routes/cache"
 Retrieve cache statistics and entry count for a specific route.
 
 ```bash
-GET /queryrest/api/routes/{routeId}/cache/stats
+GET /routes/{routeId}/cache/stats
 ```
 
 **Example:**
 
 ```bash
-curl "http://localhost:8080/queryrest/api/routes/people-search/cache/stats"
+curl -H "Authorization: Bearer $TOKEN" "https://qtt.example.com/queryrest/api/routes/people-search/cache/stats"
 ```
 
 **Success Response (200 OK):**
@@ -770,13 +723,13 @@ curl "http://localhost:8080/queryrest/api/routes/people-search/cache/stats"
 Retrieve global cache connection information and statistics.
 
 ```bash
-GET /queryrest/api/routes/cache/info
+GET /routes/cache/info
 ```
 
 **Example:**
 
 ```bash
-curl "http://localhost:8080/queryrest/api/routes/cache/info"
+curl -H "Authorization: Bearer $TOKEN" "https://qtt.example.com/queryrest/api/routes/cache/info"
 ```
 
 **Success Response (200 OK) - Cache Available:**
@@ -820,62 +773,39 @@ curl "http://localhost:8080/queryrest/api/routes/cache/info"
 
 ## SPARQi API
 
-### Start a Session
+Available when SPARQi is enabled ([SPARQi setup](../admin/sparqi.md)).
+
+| Method and path | Role | Purpose |
+|---|---|---|
+| `GET /sparqi/health` | viewer | `{"status": "available", "activeSessions": 1}`, or why it is unavailable |
+| `POST /sparqi/session?routeId={routeId}` | editor | Start a conversation about a route |
+| `POST /sparqi/session/{sessionId}/message` | editor | Send `{"message": "..."}`; returns the assistant's reply |
+| `GET /sparqi/session/{sessionId}/history` | viewer | The conversation so far |
+| `GET /sparqi/session/{sessionId}/context` | viewer | What SPARQi knows about the route |
+| `DELETE /sparqi/session/{sessionId}` | editor | End the conversation |
+| `POST /sparqi/generate-test-request` | editor | Generate test values for a template (used by the Test tab) |
+| `GET /sparqi/metrics/summary` | viewer | Usage totals and estimated cost |
+| `GET /sparqi/metrics/history?hours={n}` | viewer | Usage over time |
+| `GET /sparqi/metrics/tokens-by-route` | viewer | Token use per route |
+
+A session belongs to the signed-in user: only that user (and admins) can read, use or end it; anyone else gets `404`.
+With sign-in off, an optional `userId` query parameter on session creation is recorded as given.
 
 ```bash
-curl -X POST "http://localhost:8080/queryrest/api/sparqi/session?routeId=people-search&userId=alice"
+curl -X POST "https://qtt.example.com/queryrest/api/sparqi/session?routeId=books-search" -H "Authorization: Bearer $TOKEN"
 ```
-
-**Response:**
 
 ```json
-{
-  "sessionId": "550e8400-e29b-41d4-a716-446655440000",
-  "routeId": "people-search",
-  "userId": "alice",
-  "createdAt": "2025-10-18T10:00:00.000Z",
-  "welcomeMessage": "Hi! I'm SPARQi, your SPARQL query assistant..."
-}
+{ "sessionId": "550e8400-e29b-41d4-a716-446655440000", "routeId": "books-search", "userId": "alice",
+  "createdAt": "2026-11-28T10:00:00Z", "welcomeMessage": "Hi! I'm SPARQi, ..." }
 ```
-
-### Send a Message
 
 ```bash
-curl -X POST "http://localhost:8080/queryrest/api/sparqi/session/{sessionId}/message" \
-  -H "Content-Type: application/json" \
-  -d '{"message": "Help me query all Person instances"}'
+curl -X POST "https://qtt.example.com/queryrest/api/sparqi/session/$SESSION/message" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"message": "Which properties link a book to its author?"}'
 ```
-
-**Response:**
 
 ```json
-{
-  "role": "ASSISTANT",
-  "content": "I can help you with that! Here's a SPARQL CONSTRUCT query...",
-  "timestamp": "2025-10-18T10:01:00.000Z"
-}
-```
-
-### Get Conversation History
-
-```bash
-curl -X GET "http://localhost:8080/queryrest/api/sparqi/session/{sessionId}/history"
-```
-
-### Get Route Context
-
-```bash
-curl -X GET "http://localhost:8080/queryrest/api/sparqi/session/{sessionId}/context"
-```
-
-### End Session
-
-```bash
-curl -X DELETE "http://localhost:8080/queryrest/api/sparqi/session/{sessionId}"
-```
-
-### Health Check
-
-```bash
-curl -X GET "http://localhost:8080/queryrest/api/sparqi/health"
+{ "role": "ASSISTANT", "content": "Books are linked to authors with bk:writtenBy ...", "timestamp": "2026-11-28T10:01:00Z" }
 ```
