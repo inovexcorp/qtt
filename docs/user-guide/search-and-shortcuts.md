@@ -37,7 +37,7 @@ reason (for example "Caching is off for this route").
 
 | Where | Actions |
 |---|---|
-| Everywhere | Add route (editor), Add datasource, Create API key, Clear all caches (admin), Keyboard shortcuts, Sign out |
+| Everywhere | Add route (editor), Add datasource, Create API key, Clear all caches (admin), Keyboard shortcuts, API docs (when served), Sign out |
 | A route's page | Save route, Turn route on/off, Clear this route's cache, Run test request, Toggle SPARQi assistant (editor); Toggle full-screen editor, Copy endpoint URL |
 | A datasource's page | Save datasource, Test connection, Enable/Disable datasource, Delete datasource (admin); Run health check (editor); Show usage |
 

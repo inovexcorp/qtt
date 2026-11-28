@@ -72,6 +72,11 @@ export function globalActions(d: GlobalActionDeps): QuickAction[] {
       run: () => { openShortcuts(d.dialog); }
     },
     {
+      id: 'api-docs', label: 'API docs', icon: 'api', group: 'actions', keywords: ['swagger', 'openapi', 'rest', 'help'],
+      visible: () => !!d.auth.user.apiDocsUrl,
+      run: () => { window.open(d.auth.user.apiDocsUrl!, '_blank', 'noopener'); }
+    },
+    {
       id: 'sign-out', label: 'Sign out', icon: 'logout', group: 'actions', keywords: ['log out', 'logout'],
       visible: () => d.auth.user.authEnabled && !!d.auth.user.logoutUrl,
       run: () => window.location.assign(d.auth.user.logoutUrl!)

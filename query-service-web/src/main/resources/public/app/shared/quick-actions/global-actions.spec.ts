@@ -19,7 +19,19 @@ describe('quick actions: global actions', () => {
   it('gates each action by role', () => {
     const roles = Object.fromEntries(globalActions(deps({})).map(a => [a.id, a.minRole ?? 'viewer']));
     expect(roles).toEqual({ 'add-route': 'editor', 'add-datasource': 'admin', 'create-api-key': 'admin',
-      'clear-all-caches': 'admin', shortcuts: 'viewer', 'sign-out': 'viewer' });
+      'clear-all-caches': 'admin', shortcuts: 'viewer', 'api-docs': 'viewer', 'sign-out': 'viewer' });
+  });
+
+  it('opens the API docs in a new tab, only when the server serves them', () => {
+    const d = deps({});
+    const apiDocs = globalActions(d).find(a => a.id === 'api-docs')!;
+    expect(apiDocs.visible!()).toBe(false);
+    d.auth.user = { authEnabled: false, logoutUrl: null, apiDocsUrl: '/api-docs/' };
+    expect(apiDocs.visible!()).toBe(true);
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    apiDocs.run();
+    expect(open).toHaveBeenCalledWith('/api-docs/', '_blank', 'noopener');
+    open.mockRestore();
   });
 
   it('offers sign out only when sign-in is on', () => {

@@ -26,6 +26,9 @@ class SpaFallbackTest {
         assertFalse(P.matcher("/queryrest").matches());
         assertFalse(P.matcher("/queryrest/api/routes").matches());
         assertFalse(P.matcher("/q/health").matches());
+        assertFalse(P.matcher("/api-docs").matches());
+        assertFalse(P.matcher("/api-docs/").matches());
+        assertFalse(P.matcher("/api-docs/openapi").matches());
     }
 
     @Test

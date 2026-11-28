@@ -35,6 +35,14 @@ class SignInOnTest {
     }
 
     @Test
+    void apiDocsAreBehindSignIn() {
+        given().redirects().follow(false).when().get("/api-docs/").then().statusCode(302)
+                .header("Location", startsWith(System.getProperty("keycloak.url", "http://localhost")));
+        given().redirects().follow(false).when().get("/api-docs/openapi").then().statusCode(302);
+        as("viewer", "qtt-viewer").when().get("/api-docs/openapi").then().statusCode(200);
+    }
+
+    @Test
     void scriptRequestsGet499InsteadOfARedirect() {
         given().redirects().follow(false).header("X-Requested-With", "JavaScript")
                 .when().get("/queryrest/api/routes").then().statusCode(499);

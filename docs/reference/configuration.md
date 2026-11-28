@@ -30,6 +30,16 @@ Details: [Databases](../admin/databases.md).
 
 Ports are fixed in the image: 8443 (HTTPS) and 8080 (HTTP). Map them to other host ports with `-p`.
 
+## API docs
+
+Swagger UI for the management API (`/queryrest`) at `/api-docs`, with the OpenAPI spec at `/api-docs/openapi` (JSON
+with `?format=json`, YAML otherwise). Both sit behind the same sign-in as the UI
+([Security](../admin/security.md#api-docs)).
+
+| Variable | Default | Description |
+|---|---|---|
+| `QTT_API_DOCS_ENABLED` | `true` | Serve Swagger UI and the OpenAPI spec. `false`: both answer `404` |
+
 ## Sign-in (OIDC)
 
 Single sign-on for the web UI and management API ([Security](../admin/security.md#single-sign-on-oidc)).

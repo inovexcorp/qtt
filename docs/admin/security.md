@@ -118,6 +118,15 @@ Bearer-token requests need no other headers. (The browser UI uses a session cook
 that cookie must carry an `X-Requested-With` header, which the UI adds, to protect against cross-site request
 forgery.)
 
+### API docs
+
+Swagger UI at `https://qtt.example.com/api-docs` documents the management API and lets you try calls. It needs the
+same sign-in as the UI, and each operation lists the QTT role it requires. Signed in, "Try it out" uses your browser
+session (Swagger adds the `X-Requested-With` header). Tools that read the spec, such as client generators or
+Postman, fetch `/api-docs/openapi` with a bearer token as above. The query routes (`/query/*`) aren't described there.
+It's linked from the user menu and the quick-actions bar. Set `QTT_API_DOCS_ENABLED=false` to turn the docs off
+(the links disappear too).
+
 ### If the identity provider is down
 
 Users can't sign in while the IdP is unreachable, and there is no local fallback login. To get back in, restart QTT

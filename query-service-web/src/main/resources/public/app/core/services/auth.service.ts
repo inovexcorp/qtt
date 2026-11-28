@@ -17,6 +17,8 @@ export interface CurrentUser {
   /** False when the server runs without sign-in (everyone is "anonymous" with every role). */
   authEnabled: boolean;
   logoutUrl: string | null;
+  /** Swagger UI for the management API, or null when the server doesn't serve it (QTT_API_DOCS_ENABLED=false). */
+  apiDocsUrl?: string | null;
 }
 
 /** Used until /me answers, and if it fails: hide nothing, since the server enforces roles anyway. */
@@ -25,7 +27,8 @@ const UNKNOWN_USER: CurrentUser = {
   displayName: 'anonymous',
   roles: ['qtt-viewer', 'qtt-editor', 'qtt-admin'],
   authEnabled: false,
-  logoutUrl: null
+  logoutUrl: null,
+  apiDocsUrl: null
 };
 
 /** Where the UI was when the session ran out; restored after signing in again (the IdP round trip drops the #fragment). */
