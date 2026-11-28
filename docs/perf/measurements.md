@@ -12,3 +12,8 @@ Produced by `scripts/measure.py`; raw results in `results/`. Conditions: podman,
 | security-fixes | 907f6d4+dirty | 353 | 173 | 9 | 2113 (2028-2122) | 2194 | 307.9 | 359.8 | 1044 / 7.3 / 12.0 | 8876 / 0.8 / 1.4 | Phase 7 image plus the password, disable and template-error fixes |
 | baseline-netty-oidc | a900bb2+dirty | 357 | 176 | 9 | 2320 (2292-2322) | 2404 | 314.5 | 368.6 | 1058 / 7.4 / 11.6 | 8972 / 0.8 / 1.3 | netty-http 8888 (feature/oidc) |
 | spike-platform-http | a900bb2+dirty | 358 | 176 | 9 | 2208 (2136-2340) | 2286 | 313.2 | 366.6 | 1281 / 6.2 / 8.3 | 8993 / 0.8 / 1.2 | platform-http /query on 8080 (plain) |
+| java25-baseline-j17 | d2db78a+dirty | 355 | 172 | 9 | 2254 (2185-2325) | 2336 | 311.6 | 381.3 | 1131 / 7.0 / 9.9 | 8650 / 0.9 / 1.4 | jlink Java 17 + AppCDS (refactor/optimize d2db78a), rerun as baseline |
+| java25-cds | d2db78a+dirty | 386 | 185 | 9 | 2158 (2056-2532) | 2231 | 316.4 | 452.1 | 1195 / 6.7 / 9.1 | 9097 / 0.8 / 1.3 | jlink Java 25 + AppCDS, SerialGC |
+| java25-aot | d2db78a+dirty | 412 | 188 | 9 | 2468 (2200-2919) | 2578 | 328.0 | 514.9 | 1201 / 6.6 / 8.9 | 9450 / 0.8 / 1.2 | jlink Java 25 + AOT cache (JEP 483/514/515), SerialGC |
+| java25-aot-coh | d2db78a+dirty | 420 | 188 | 9 | 2199 (2099-2233) | 2292 | 338.7 | 470.8 | 1237 / 6.5 / 8.6 | 9538 / 0.8 / 1.2 | jlink Java 25 + AOT cache + compact object headers, SerialGC |
+| java25-final | d2db78a+dirty | 387 | 185 | 9 | 2203 (2066-2427) | 2284 | 316.8 | 434.6 | 1215 / 6.6 / 8.7 | 8654 / 0.9 / 1.3 | Dockerfile.jvm: jlink Java 25 + AppCDS, SerialGC |

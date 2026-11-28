@@ -25,10 +25,10 @@ jobs:
           [ "$nvmrc" = "$pom" ] || { echo "::error::.nvmrc ($nvmrc) and pom.xml nodeVersion ($pom) differ"; exit 1; }
           case "$engines" in *">=$nvmrc"*) ;; *) echo "::error::package.json engines ($engines) doesn't start at $nvmrc"; exit 1;; esac
 
-      - name: Set up JDK 17
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '25'
           distribution: 'temurin'
           cache: 'maven'
 

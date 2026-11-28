@@ -1,15 +1,15 @@
 # QTT on Quarkus (JVM mode). Build from query-service-app after `mvn package` (or `make build_docker`):
 #   podman build -f src/main/docker/Dockerfile.jvm -t inovexis/qtt .
 #
-# - A jlink'd Java 17 runtime with only the modules QTT uses, on Debian slim (148 MB smaller than the Temurin JRE image).
+# - A jlink'd Java 25 runtime with only the modules QTT uses, on Debian slim (148 MB smaller than the Temurin JRE image).
 # - An AppCDS archive recorded from a training start of this exact image (about 0.4 s faster startup).
 # - SerialGC: same throughput and latency as G1 under QTT's load, about a third less memory.
-# Measurements: docs/perf/phase7-experiments.md.
-FROM docker.io/library/eclipse-temurin:17-jdk AS jre
+# Measurements: docs/perf/phase7-experiments.md; Java 25 vs 17 and the AOT cache: docs/perf/measurements.md (java25-*).
+FROM docker.io/library/eclipse-temurin:25-jdk AS jre
 # Modules from jdeps over every application jar, plus modules reached only via reflection or ServiceLoader:
 # TLS (jdk.crypto.ec), DNS/JNDI, zip file systems, JFR/management, charsets.
 RUN jlink --add-modules java.base,java.compiler,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.rmi,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.transaction.xa,java.xml,java.xml.crypto,jdk.charsets,jdk.crypto.cryptoki,jdk.crypto.ec,jdk.jfr,jdk.management,jdk.management.jfr,jdk.naming.dns,jdk.net,jdk.unsupported,jdk.zipfs \
-        --strip-debug --no-man-pages --no-header-files --compress=2 --generate-cds-archive --output /opt/jre
+        --strip-debug --no-man-pages --no-header-files --compress=zip-6 --generate-cds-archive --output /opt/jre
 
 FROM docker.io/library/debian:12-slim AS base
 # UTF-8 default charset: Debian slim has no UTF-8 locale, so the JVM would otherwise default to ASCII.

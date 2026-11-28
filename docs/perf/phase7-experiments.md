@@ -41,3 +41,27 @@ archive is therefore always produced by the exact runtime that uses it.
 `jtokkit` (OpenAI tokenizer, 3 MB) and `opennlp-tools` (1.3 MB) are excluded from SPARQi's LangChain4j
 dependencies; SPARQi neither estimates token counts locally nor splits documents. `camel-endpointdsl`,
 `camel-componentdsl` and `jaxb-runtime` are required by the Camel Quarkus and Hibernate ORM extensions and stay.
+
+## Java 25 (revisited)
+
+Measured with `scripts/measure.py`, all images jlink'd on Debian 12 slim with SerialGC (`docs/perf/measurements.md`,
+rows `java25-*`):
+
+| Image | Size | API ready (median) | Idle RSS | Uncached rps / p95 ms | Cached rps | RSS after load |
+|---|---|---|---|---|---|---|
+| Java 17 + AppCDS (baseline rerun) | 355 MB | 2254 ms | 312 MB | 1131 / 9.9 | 8650 | 381 MB |
+| **Java 25 + AppCDS** | 386 MB | 2158 ms | 316 MB | 1195 / 9.1 | 9097 | 452 MB |
+| Java 25 + AOT cache | 412 MB | 2468 ms | 328 MB | 1201 / 8.9 | 9450 | 515 MB |
+| Java 25 + AOT cache + compact object headers | 420 MB | 2199 ms | 339 MB | 1237 / 8.6 | 9538 | 471 MB |
+
+Chosen: Java 25 + AppCDS. Startup is unchanged within noise, throughput is a few percent higher, and Java 25 is the
+current LTS. The AOT cache does not start faster here (the training run only starts and stops the application, so
+it records no workload profile) and adds 26 MB, so it is not used. Compact object headers
+(`-XX:+UseCompactObjectHeaders`) can be added through `JAVA_OPTS`; one run is not enough to adopt them by default.
+RSS after load is higher on Java 25 than on 17 under the same `MaxRAMPercentage`; whether that is heap growth policy
+or live data has not been investigated.
+
+The image built from `Dockerfile.jvm` afterwards (row `java25-final`) measured 387 MB, 2203 ms API ready, 317 MB
+idle, 1215 rps / p95 8.7 ms uncached, 8654 rps cached and 435 MB after load. The cached gain above did not repeat
+(8654 against 8650 on Java 17), so treat it as run-to-run noise; the uncached throughput and p95 gains held in both
+runs.
