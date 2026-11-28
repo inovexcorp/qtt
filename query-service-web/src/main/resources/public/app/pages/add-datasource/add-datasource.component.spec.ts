@@ -34,6 +34,7 @@ describe('AddDatasourceComponent', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    live.datasources.set([{ dataSourceId: 'prod' }]);
     live.healthCheckEnabled.set(true);
     await TestBed.configureTestingModule({
       imports: [AddDatasourceComponent],
@@ -109,6 +110,23 @@ describe('AddDatasourceComponent', () => {
     expect(text()).toContain('Connection failed.');
     page().form.patchValue({ password: 'other' });
     expect(page().test().state).toBe('idle');
+  });
+
+  it('keeps a test result through live health updates', () => {
+    api.testDatasource.mockReturnValue(of({ status: 'success' }));
+    fill();
+    page().runTest();
+    expect(page().test()).toEqual({ state: 'success' });
+    live.datasources.set([{ dataSourceId: 'prod', status: 'UP' } as any]);
+    fixture.detectChanges();
+    live.datasources.set([{ dataSourceId: 'prod', status: 'DOWN' } as any]);
+    fixture.detectChanges();
+    expect(page().test()).toEqual({ state: 'success' });
+    expect(text()).toContain('Connection succeeded');
+    // A new datasource elsewhere revalidates the name, which still leaves the tested settings alone
+    live.datasources.set([{ dataSourceId: 'prod' }, { dataSourceId: 'other' }] as any);
+    fixture.detectChanges();
+    expect(page().test()).toEqual({ state: 'success' });
   });
 
   it('says when automated health checks are off', () => {
