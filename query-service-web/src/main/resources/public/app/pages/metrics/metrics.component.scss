@@ -1,92 +1,273 @@
-.chart-container {
-    height: 400px; /* Set a fixed height */
-    width: 85%; /* Set a width that fits the parent container */
-    overflow:visible; /* Enable scrolling if necessary */
-    padding-left: 1rem;
-  }
+// Metrics dashboard. The page shell, cards, tiles, meter, live indicator, banners, table and toggles come from
+// styles/_surfaces.scss (shared with the routes and datasources pages); this adds what only the dashboard has: the
+// filter row, the chart grid, legends, the charts and their tooltips, and chart loading states.
+// Not encapsulated: the chart cards are separate components that use these classes.
 
-  .card-container{
-    padding-left:2rem;
-    flex: 1 1 auto;
-    min-width: 0;
-  }
+$ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  .datasource-input-field{
-    padding-left:2.75rem;
-  }
+// --- Filter row and live status --------------------------------------------------------------------------------
 
-  .datasource-input-field-latency{
-    padding-left:4rem;
-  }
+.metrics-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
 
-  .header-graphs-container{
-    display:flex;
-    padding-bottom: 3rem;
-    width: 100%;
-    max-width: 100%;
-    gap: 2rem;
+.metrics-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.metrics-filter {
+  width: 15rem;
+  --mat-form-field-container-height: 44px;
+  --mat-form-field-container-vertical-padding: 10px;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.metrics-page .qtt-card__body {
+  margin-top: 0.75rem;
+  transition: opacity 150ms ease, height 300ms $ease-out;
+}
+
+// A new datasource's data is on its way: what's shown is about to be replaced.
+.metrics-page--rescoping {
+  .qtt-card__body,
+  .qtt-tile__value,
+  .qtt-table-wrap {
+    opacity: 0.45;
+  }
+}
+
+.metrics-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--qtt-muted);
+
+  li {
+    display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
+    gap: 0.375rem;
   }
 
-  .gauge-class{
-    flex: 0 0 auto;
-    margin-left: auto;
+  .metrics-legend__key {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--key-color);
   }
-  
-  .mat-mdc-tab-group{
-    margin-left:2rem;
-    margin-right:2rem;
-    border-width: 2px;
-    border-style: solid;
-    border-color: #7b1fa2;
-    border-radius: 8px;
+  .metrics-legend__key--line {
+    width: 14px;
+    height: 2px;
+    border-radius: 1px;
+  }
+  .metrics-legend__key--dot {
+    border-radius: 50%;
+  }
+  .metrics-legend__key--range {
+    width: 14px;
+    height: 6px;
+    border-radius: 3px;
+  }
+}
+
+// --- Charts ----------------------------------------------------------------------------------------------------
+
+.qtt-chart {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: metrics-fade-in 250ms ease-out;
+
+  canvas {
+    display: block;
+  }
+}
+
+@keyframes metrics-fade-in {
+  from { opacity: 0; }
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  min-width: 9rem;
+  max-width: 18rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  font-size: 0.8125rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease, transform 120ms ease;
+
+  &.chart-tooltip--visible {
+    opacity: 1;
+  }
+
+  .chart-tooltip__title {
+    margin-bottom: 0.25rem;
+    color: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 70%, transparent);
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-    // Purple tab styling
-    --mdc-tab-indicator-active-indicator-color: #7b1fa2;
-    --mat-tab-header-active-label-text-color: #7b1fa2;
-    --mat-tab-header-active-focus-label-text-color: #7b1fa2;
-    --mat-tab-header-active-hover-label-text-color: #7b1fa2;
-}
+  .chart-tooltip__row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    line-height: 1.5rem;
+  }
 
-.mat-mdc-tab-body{
-  padding-top: 1.5rem;
-}
+  .chart-tooltip__key {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--key-color);
+  }
+  .chart-tooltip__key--line {
+    width: 12px;
+    height: 2px;
+  }
+  .chart-tooltip__key--dot {
+    border-radius: 50%;
+  }
 
-.table-class{
-  padding:1rem;
-}
+  .chart-tooltip__value {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
 
-.persisted-metrics {
-  width: 15% !important;
-  padding-left: 4.2rem;
-}
-
-// Purple accent for form fields
-.mat-mdc-form-field {
-  --mdc-outlined-text-field-focus-outline-color: #7b1fa2;
-  --mat-form-field-focus-select-arrow-color: #7b1fa2;
-}
-
-// Purple accent for table header
-.table-class {
-  table {
-    thead {
-      th {
-        background-color: #f3e5f5 !important;
-        color: #4a148c !important;
-        font-weight: 600;
-      }
-    }
+  .chart-tooltip__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 75%, transparent);
   }
 }
 
-// Purple accent for paginator
-.mat-mdc-paginator {
-  --mat-paginator-container-text-color: #7b1fa2;
+// --- Loading, empty and error ----------------------------------------------------------------------------------
 
-  .mat-mdc-icon-button {
-    --mdc-icon-button-state-layer-color: #7b1fa2;
+%shimmer {
+  background: linear-gradient(90deg, var(--mat-sys-surface-container) 0%, var(--mat-sys-surface-container-high) 50%,
+    var(--mat-sys-surface-container) 100%) 0 0 / 200% 100%;
+  animation: metrics-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes metrics-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.metrics-status-host {
+  display: block;
+  height: 100%;
+}
+
+.metrics-skeleton {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  height: 100%;
+  min-height: 160px;
+
+  .metrics-skeleton__row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .metrics-skeleton__label {
+    flex: none;
+    width: 5rem;
+    height: 0.625rem;
+    border-radius: 4px;
+    @extend %shimmer;
+  }
+  .metrics-skeleton__bar {
+    height: 0.875rem;
+    border-radius: 4px;
+    @extend %shimmer;
+  }
+}
+
+.metrics-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 100%;
+  min-height: 160px;
+  padding: 1rem;
+  box-sizing: border-box;
+  text-align: center;
+  color: var(--qtt-muted);
+
+  .metrics-status__icon {
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
+    color: var(--mat-sys-primary-fixed-dim);
+  }
+
+  .metrics-status__icon--error {
+    color: var(--mat-sys-error);
+  }
+
+  .metrics-status__title {
+    margin: 0.25rem 0 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--mat-sys-on-surface);
+  }
+
+  .metrics-status__detail {
+    margin: 0 0 0.5rem;
+    max-width: 32rem;
+    font-size: 0.8125rem;
+  }
+}
+
+// --- Routes table ----------------------------------------------------------------------------------------------
+
+.metrics-page .qtt-table {
+  min-width: 52rem;
+
+  .metrics-table__route {
+    font-weight: 500;
+  }
+}
+
+// --- Reduced motion (the shared rules cover the page's animations) -----------------------------------------------
+
+@media (prefers-reduced-motion: reduce) {
+  .metrics-page .qtt-card__body {
+    transition: opacity 150ms ease;
   }
 }

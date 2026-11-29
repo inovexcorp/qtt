@@ -30,3 +30,13 @@ dependency-reduced-pom.xml
 .vscode
 
 .env
+
+#Local Derby database (created at startup by jdbc:derby:data/database;create=true)
+query-service-app/data/database/
+
+#Python
+__pycache__/
+
+# Documentation site build output and tooling
+site/
+.venv-docs/

@@ -1,0 +1,76 @@
+{
+  "label": "java25-cds",
+  "image": "localhost/qtt:j25-cds",
+  "commit": "d2db78a+dirty",
+  "date": "2026-11-28T16:50:57",
+  "note": "jlink Java 25 + AppCDS, SerialGC",
+  "image_bytes": 386464186,
+  "image_gzip_bytes": 184951532,
+  "layers": 9,
+  "cold_start": [
+    {
+      "api_ms": 2222,
+      "first_query_ms": 2312
+    },
+    {
+      "api_ms": 2114,
+      "first_query_ms": 2192
+    },
+    {
+      "api_ms": 2532,
+      "first_query_ms": 2610
+    },
+    {
+      "api_ms": 2242,
+      "first_query_ms": 2312
+    },
+    {
+      "api_ms": 2251,
+      "first_query_ms": 2331
+    },
+    {
+      "api_ms": 2077,
+      "first_query_ms": 2150
+    },
+    {
+      "api_ms": 2056,
+      "first_query_ms": 2131
+    },
+    {
+      "api_ms": 2158,
+      "first_query_ms": 2226
+    },
+    {
+      "api_ms": 2103,
+      "first_query_ms": 2174
+    },
+    {
+      "api_ms": 2157,
+      "first_query_ms": 2236
+    }
+  ],
+  "api_ready_ms_median": 2157.5,
+  "api_ready_ms_min": 2056,
+  "api_ready_ms_max": 2532,
+  "first_query_ms_median": 2231.0,
+  "first_query_ms_min": 2131,
+  "first_query_ms_max": 2610,
+  "rss_idle_mb": 316.4,
+  "load_uncached": {
+    "rps": 1194.6,
+    "p50_ms": 6.69,
+    "p95_ms": 9.11,
+    "p99_ms": 10.83,
+    "errors": 0,
+    "requests": 35847
+  },
+  "load_cached": {
+    "rps": 9096.7,
+    "p50_ms": 0.84,
+    "p95_ms": 1.26,
+    "p99_ms": 1.92,
+    "errors": 0,
+    "requests": 272924
+  },
+  "rss_after_load_mb": 452.1
+}

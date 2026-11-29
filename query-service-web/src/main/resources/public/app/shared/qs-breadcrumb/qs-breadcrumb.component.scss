@@ -12,6 +12,7 @@
     -webkit-font-smoothing: antialiased;
 }
 
+// The toolbar background is a gradient, which the toolbar tokens (a single color) can't express.
 .mat-toolbar{
     height: 3rem;
     background: linear-gradient(to right, #4a148c, #7b1fa2, #9c27b0, #ba68c8) !important;
@@ -23,13 +24,66 @@ font-size: 1rem;
 }
 
 // Ensure breadcrumb links are visible on purple background
-::ng-deep xng-breadcrumb a {
-    color: rgba(255, 255, 255, 0.9) !important;
-    text-decoration: none;
+// xng-breadcrumb renders its own links; ::ng-deep reaches into it.
+::ng-deep xng-breadcrumb {
+    .xng-breadcrumb-link,
+    .xng-breadcrumb-trail {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    // A crumb that links back reads as a button: a pill that lights up on hover, arrow nudging left.
+    .xng-breadcrumb-link {
+        color: rgba(255, 255, 255, 0.9) !important;
+        text-decoration: none !important;
+        padding: 2px 10px 2px 6px;
+        margin-left: -6px;
+        border-radius: 999px;
+        transition: background-color 150ms ease, color 150ms ease;
+
+        .crumb-back {
+            transition: transform 150ms ease;
+        }
+
+        &:hover,
+        &:focus-visible {
+            color: white !important;
+            background: rgba(255, 255, 255, 0.16);
+
+            .crumb-back {
+                transform: translateX(-2px);
+            }
+        }
+
+        &:focus-visible {
+            outline: 2px solid rgba(255, 255, 255, 0.8);
+            outline-offset: 1px;
+        }
+    }
+
+    .xng-breadcrumb-separator {
+        margin: 0 2px;
+    }
+
+    .mat-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+        line-height: 20px;
+    }
+
+    .crumb-icon {
+        opacity: 0.85;
+    }
+
+    .crumb-separator {
+        opacity: 0.6;
+    }
 }
 
-::ng-deep xng-breadcrumb a:hover {
-    color: white !important;
-    text-decoration: underline;
+@media (prefers-reduced-motion: reduce) {
+    ::ng-deep xng-breadcrumb .xng-breadcrumb-link .crumb-back {
+        transition: none;
+    }
 }
-

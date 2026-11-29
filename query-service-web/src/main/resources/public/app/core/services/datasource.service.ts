@@ -25,6 +25,13 @@ export class DatasourceService {
     )
   }
 
+  /**
+   * POST a new datasource. The server updates one with the same id in place instead, so check the id is free first.
+   */
+  createDatasource(datasource: Datasources): Observable<unknown> {
+    return this.http.post(this.datasourcesUrl, datasource);
+  }
+
   /** PUT datasource to the server */
   modifyDatasource(datasource: Datasources) {
     return this.http.put<Datasources[]>(this.datasourcesUrl, datasource);

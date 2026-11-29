@@ -92,7 +92,7 @@ public class OntologyServiceImplTest {
     public void testGetOntologyElementsWithNonExistentRoute() {
         // Setup
         String routeId = "nonexistent";
-        when(routeService.routeExists(routeId)).thenReturn(false);
+        when(routeService.getRoute(routeId)).thenReturn(null);
 
         // Execute and verify
         try {
@@ -140,7 +140,6 @@ public class OntologyServiceImplTest {
         datasource.setDataSourceId("test-ds");
         route.setDatasources(datasource);
 
-        when(routeService.routeExists(routeId)).thenReturn(true);
         when(routeService.getRoute(routeId)).thenReturn(route);
         when(layerService.getLayerUris(route)).thenReturn(new ArrayList<>());
 
