@@ -200,7 +200,7 @@ Change the host side of the mapping to publish elsewhere (`-p 443:8443`). Port 8
 ## TLS
 
 QTT serves HTTPS on 8443 with a bundled self-signed certificate. For production, either terminate TLS at a reverse
-proxy (below) or give QTT your own certificate as a JKS keystore:
+proxy ([Running behind a reverse proxy](reverse-proxy.md)) or give QTT your own certificate as a JKS keystore:
 
 ```bash
 keytool -genkeypair -alias qtt -keyalg RSA -keysize 2048 -validity 365 \
@@ -220,67 +220,15 @@ The keystore must be readable by uid 1001. Replace the self-signed example with 
 
 ## Behind a reverse proxy
 
-Most deployments put QTT behind nginx, HAProxy, a cloud load balancer or an ingress that terminates TLS.
+Most deployments put QTT behind nginx, Caddy, HAProxy, a cloud load balancer or an ingress that terminates TLS. In
+short:
 
-**Tell QTT it is behind a proxy**, so it builds `https://` redirect URLs for sign-in:
+- set `QTT_BEHIND_PROXY=true`, `QTT_TRUSTED_PROXIES` and `QUERY_BASE_URL` on QTT;
+- serve QTT at the root of its own hostname;
+- allow large headers (sign-in cookies), don't buffer `/queryrest/api/events`, and use a read timeout of 120 s;
+- expose `/query/` to applications and keep the rest on the staff network.
 
-| Variable | Value |
-|---|---|
-| `QTT_BEHIND_PROXY` | `true`: trust `X-Forwarded-*` / `Forwarded` headers |
-| `QTT_TRUSTED_PROXIES` | the proxy's address(es), so other clients can't forge those headers |
-| `OIDC_FORCE_HTTPS_REDIRECT` | `true` if the proxy doesn't send `X-Forwarded-Proto` |
-
-**Allow large request headers** (at least 8 KB): sign-in sessions are kept in encrypted cookies.
-
-**Don't buffer the live-updates stream.** The UI's live pages use a long-lived server-sent events stream at
-`/queryrest/api/events`. QTT sends a keep-alive every 20 seconds and ends each stream after 10 minutes. If the proxy
-buffers or cuts it, the UI falls back to polling, which works but updates more slowly.
-
-**Publish the right URL.** Set `QUERY_BASE_URL` to the public URL of the query routes (for example
-`https://data.example.com/query`) so the UI shows endpoint URLs callers can use.
-
-A complete nginx example that exposes the query routes to applications and keeps the UI on an internal network:
-
-```nginx
-server {
-    listen 443 ssl;
-    server_name qtt.example.com;
-    large_client_header_buffers 4 16k;
-
-    # Query routes: reachable by applications
-    location /query/ {
-        proxy_pass https://qtt:8443;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }
-
-    # Live updates: unbuffered
-    location /queryrest/api/events {
-        allow 10.0.0.0/8;   # staff network
-        deny all;
-        proxy_pass https://qtt:8443;
-        proxy_http_version 1.1;
-        proxy_buffering off;
-        proxy_cache off;
-        proxy_read_timeout 60s;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto https;
-    }
-
-    # UI, management API and API docs (/api-docs): staff only
-    location / {
-        allow 10.0.0.0/8;
-        deny all;
-        proxy_pass https://qtt:8443;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }
-}
-```
-
-Don't compress `text/event-stream` responses at the proxy (compression buffers them).
+[Running behind a reverse proxy](reverse-proxy.md) has the details and complete nginx and Caddy configurations.
 
 ## Sizing
 

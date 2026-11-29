@@ -103,4 +103,4 @@ The Datasources, Routes and Metrics pages receive changes over a server-sent eve
 | `QTT_EVENTS_MAX_SUBSCRIBERS` | `200` | Open streams allowed; beyond that browsers poll instead |
 
 If the pages keep showing **Reconnecting** instead of **Live**, a proxy is probably buffering or cutting the stream
-([Behind a reverse proxy](installation.md#behind-a-reverse-proxy)).
+([Running behind a reverse proxy](reverse-proxy.md)).

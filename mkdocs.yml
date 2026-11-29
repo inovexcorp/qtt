@@ -58,6 +58,7 @@ nav:
   - Administration:
       - Installation: admin/installation.md
       - Security: admin/security.md
+      - Reverse Proxy: admin/reverse-proxy.md
       - Databases: admin/databases.md
       - Caching: admin/caching.md
       - SPARQi Setup: admin/sparqi.md
