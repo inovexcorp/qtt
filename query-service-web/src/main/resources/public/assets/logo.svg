@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 64" role="img" aria-labelledby="t">
+  <title id="t">QTT</title>
+  <g stroke-linejoin="round" stroke-width="2">
+    <path d="M32 4 56.2 18 32 32 7.8 18Z" fill="#ffffff" stroke="#ffffff"/>
+    <path d="M7.8 18 32 32V60L7.8 46Z" fill="#e0d4ff" stroke="#e0d4ff"/>
+    <path d="M56.2 18 32 32V60L56.2 46Z" fill="#b39af5" stroke="#b39af5"/>
+  </g>
+  <g fill="#ffffff">
+    <path fill-rule="evenodd" d="M94 14a18 18 0 1 0 0 36 18 18 0 1 0 0-36Zm0 8a10 10 0 1 1 0 20 10 10 0 1 1 0-20Z"/>
+    <path d="M97.5 41.5 103.2 35.8 115.7 48.3 110 54Z"/>
+    <rect x="122" y="14" width="28" height="8"/>
+    <rect x="132" y="14" width="8" height="36"/>
+    <rect x="158" y="14" width="28" height="8"/>
+    <rect x="168" y="14" width="8" height="36"/>
+  </g>
+</svg>
