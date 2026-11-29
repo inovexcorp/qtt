@@ -84,12 +84,18 @@ Use fail-open in production. The Settings page's **Caching** section shows wheth
 ## Ontology cache
 
 The editor's completion and SPARQi read each route's ontology from Graph Studio; QTT keeps the result in memory.
+Entries are kept per source (datasource, graphmart and layers), so routes that read the same sources share one entry,
+and changing a route's graphmart or layers picks up the new ontology straight away.
+
+Once an entry is older than `ONTO_CACHE_TTL`, the next read still gets it at once while a fresh copy loads in the
+background; an entry nobody reads for twice the TTL is dropped. If Graph Studio fails or times out, nothing is cached:
+the editor shows no completions and the next read tries again. A failed **Refresh** keeps the copy already cached.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `ONTO_CACHE_ENABLED` | `true` | Cache ontology lookups |
-| `ONTO_CACHE_TTL` | `60` | Minutes an entry is kept |
-| `ONTO_CACHE_MAX_ENTRIES` | `20` | Routes kept at once |
+| `ONTO_CACHE_TTL` | `60` | Minutes before an entry is reloaded in the background |
+| `ONTO_CACHE_MAX_ENTRIES` | `20` | Ontologies (distinct sources) kept at once |
 | `ONTO_CACHE_QUERY_TIMEOUT` | `30` | Seconds allowed for the ontology query |
 | `ONTO_CACHE_QUERY_LIMIT` | `1000` | Most ontology elements read per query |
 

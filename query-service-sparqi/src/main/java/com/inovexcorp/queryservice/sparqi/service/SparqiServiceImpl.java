@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.inovexcorp.queryservice.cache.CacheService;
 import com.inovexcorp.queryservice.camel.anzo.comm.AnzoClient;
 import com.inovexcorp.queryservice.ontology.OntologyService;
+import com.inovexcorp.queryservice.ontology.OntologyServiceException;
 import com.inovexcorp.queryservice.ontology.model.OntologyElement;
 import com.inovexcorp.queryservice.ontology.model.OntologyElementType;
 import com.inovexcorp.queryservice.persistence.CamelRouteTemplate;
@@ -762,13 +763,20 @@ public class SparqiServiceImpl implements SparqiService {
         log.info("Starting test generation for route: {}", request.getRouteId());
 
         try {
-            // 1. Get ontology context (top 100 elements)
-            List<OntologyElement> ontologyElements = ontologyService.getOntologyElements(
-                    request.getRouteId(),
-                    OntologyElementType.ALL,
-                    null,
-                    100
-            );
+            // 1. Get ontology context (top 100 elements); generate without it if Graph Studio can't supply it
+            List<OntologyElement> ontologyElements;
+            try {
+                ontologyElements = ontologyService.getOntologyElements(
+                        request.getRouteId(),
+                        OntologyElementType.ALL,
+                        null,
+                        100
+                );
+            } catch (OntologyServiceException e) {
+                log.warn("Generating tests without ontology context for route {}: {}",
+                        request.getRouteId(), e.getMessage());
+                ontologyElements = List.of();
+            }
             log.debug("Retrieved {} ontology elements", ontologyElements.size());
 
             // 2. Build specialized system prompt for test generation

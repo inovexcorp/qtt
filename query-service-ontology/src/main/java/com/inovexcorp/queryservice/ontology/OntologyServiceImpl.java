@@ -1,15 +1,12 @@
 package com.inovexcorp.queryservice.ontology;
 
-import jakarta.annotation.PostConstruct;
-import com.inovexcorp.queryservice.config.OsgiConfig;
-import jakarta.inject.Inject;
-import jakarta.enterprise.context.ApplicationScoped;
-import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.AsyncLoadingCache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.stats.CacheStats;
 import com.inovexcorp.queryservice.camel.anzo.comm.AnzoClient;
 import com.inovexcorp.queryservice.camel.anzo.comm.QueryResponse;
 import com.inovexcorp.queryservice.camel.anzo.comm.SimpleAnzoClient;
+import com.inovexcorp.queryservice.config.OsgiConfig;
 import com.inovexcorp.queryservice.ontology.model.CacheStatistics;
 import com.inovexcorp.queryservice.ontology.model.OntologyElement;
 import com.inovexcorp.queryservice.ontology.model.OntologyElementType;
@@ -18,6 +15,10 @@ import com.inovexcorp.queryservice.persistence.CamelRouteTemplate;
 import com.inovexcorp.queryservice.persistence.Datasources;
 import com.inovexcorp.queryservice.persistence.LayerService;
 import com.inovexcorp.queryservice.persistence.RouteService;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.rdf4j.query.BindingSet;
 import org.eclipse.rdf4j.query.resultio.TupleQueryResultParser;
@@ -30,11 +31,21 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
  * Implementation of the OntologyService with Caffeine-based caching.
+ *
+ * <p>Entries are keyed by where the ontology comes from (datasource, graphmart and layers), not by route ID, so
+ * editing a route's sources picks up the new ontology on the next read, and routes that read the same sources share
+ * one entry. A failed load is never cached. Once an entry is older than the TTL it is still served while a fresh copy
+ * loads in the background; an entry nobody reads for twice the TTL is dropped.</p>
  */
 @Slf4j
 @ApplicationScoped
@@ -49,7 +60,11 @@ public class OntologyServiceImpl implements OntologyService {
     @Inject
     LayerService layerService;
 
-    private Cache<String, List<OntologyElement>> ontologyCache;
+    /** Loads run on virtual threads: they spend their time waiting on Graph Studio. */
+    private final ExecutorService loadExecutor = Executors.newThreadPerTaskExecutor(
+            Thread.ofVirtual().name("ontology-load-", 0).factory());
+
+    private AsyncLoadingCache<OntologySource, CachedOntology> ontologyCache;
     private long cacheTtlMinutes;
     private long cacheMaxEntries;
     private boolean cacheEnabled;
@@ -58,9 +73,38 @@ public class OntologyServiceImpl implements OntologyService {
 
     static final String CONFIG_PID = "com.inovexcorp.queryservice.ontology";
 
+    /**
+     * Where a route's ontology is read from. Two routes with equal sources share a cache entry.
+     * The password is part of the key so the loader needs no database access; it is left out of {@link #toString()}.
+     */
+    record OntologySource(String dataSourceId, String url, String username, String password,
+                          boolean validateCertificate, String graphmartUri, String layerUris) {
+        @Override
+        public String toString() {
+            return "OntologySource[datasource=" + dataSourceId + ", url=" + url + ", graphmart=" + graphmartUri
+                    + ", layers=" + layerUris + "]";
+        }
+    }
+
+    /** A loaded ontology and when it was read from Graph Studio. */
+    record CachedOntology(List<OntologyElement> elements, Instant loadedAt) {
+    }
+
+    /** Thrown by the loader so a failed load is never stored in the cache. */
+    static final class OntologyLoadException extends RuntimeException {
+        OntologyLoadException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
     @PostConstruct
     void postConstruct() {
         activate(OsgiConfig.load(OntologyServiceConfig.class, CONFIG_PID));
+    }
+
+    @PreDestroy
+    void preDestroy() {
+        loadExecutor.shutdownNow();
     }
 
     public void activate(final OntologyServiceConfig config) {
@@ -68,13 +112,14 @@ public class OntologyServiceImpl implements OntologyService {
                 config.cacheTtlMinutes(), config.cacheMaxEntries());
         configure(config);
     }
+
     public void modified(final OntologyServiceConfig config) {
         log.info("OntologyService configuration modified");
         configure(config);
     }
 
     private void configure(final OntologyServiceConfig config) {
-        this.cacheTtlMinutes = config.cacheTtlMinutes();
+        this.cacheTtlMinutes = Math.max(1, config.cacheTtlMinutes());
         this.cacheMaxEntries = config.cacheMaxEntries();
         this.cacheEnabled = config.cacheEnable();
         this.queryTimeout = config.ontologyQueryTimeout();
@@ -83,29 +128,24 @@ public class OntologyServiceImpl implements OntologyService {
         // Rebuild cache with new settings
         this.ontologyCache = Caffeine.newBuilder()
                 .maximumSize(cacheMaxEntries)
-                .expireAfterWrite(cacheTtlMinutes, TimeUnit.MINUTES)
+                .refreshAfterWrite(cacheTtlMinutes, TimeUnit.MINUTES)
+                .expireAfterWrite(cacheTtlMinutes * 2, TimeUnit.MINUTES)
+                .executor(loadExecutor)
                 .recordStats()
-                .build();
+                .buildAsync(this::loadOntology);
     }
 
     @Override
     public List<OntologyElement> getOntologyElements(String routeId, OntologyElementType type, String prefix, int limit)
             throws OntologyServiceException {
-        validateRoute(routeId);
+        CamelRouteTemplate route = requireRoute(routeId);
+        OntologySource source = sourceOf(route);
 
         limit = Math.min(limit > 0 ? limit : DEFAULT_LIMIT, MAX_LIMIT);
-        String cacheKey = buildCacheKey(routeId);
 
-        List<OntologyElement> allElements;
-        if (cacheEnabled) {
-            allElements = ontologyCache.get(cacheKey, k -> loadOntologyElements(routeId));
-        } else {
-            allElements = loadOntologyElements(routeId);
-        }
-
-        if (allElements == null) {
-            throw new OntologyServiceException("Failed to load ontology elements for route: " + routeId);
-        }
+        List<OntologyElement> allElements = cacheEnabled
+                ? await(source, routeId).elements()
+                : loadOrThrow(source, routeId).elements();
 
         // Filter by type and prefix
         return allElements.stream()
@@ -117,99 +157,158 @@ public class OntologyServiceImpl implements OntologyService {
 
     @Override
     public OntologyMetadata getOntologyMetadata(String routeId) throws OntologyServiceException {
-        validateRoute(routeId);
-
-        CamelRouteTemplate route = routeService.getRoute(routeId);
-        String cacheKey = buildCacheKey(routeId);
-        List<OntologyElement> cached = ontologyCache.getIfPresent(cacheKey);
+        CamelRouteTemplate route = requireRoute(routeId);
+        OntologySource source = sourceOf(route);
+        CompletableFuture<CachedOntology> future = ontologyCache.getIfPresent(source);
+        CachedOntology cached = future != null && future.isDone() && !future.isCompletedExceptionally()
+                ? future.join() : null;
+        String status = cached != null ? "cached" : future != null && !future.isDone() ? "loading" : "not cached";
 
         return new OntologyMetadata(
                 routeId,
                 route.getGraphMartUri(),
-                String.join(",", layerService.getLayerUris(route)),
-                cached != null ? cached.size() : 0,
-                Instant.now(),
+                source.layerUris(),
+                cached != null ? cached.elements().size() : 0,
+                cached != null ? cached.loadedAt() : null,
                 cached != null,
-                cached != null ? "cached" : "not cached"
+                status
         );
     }
 
     @Override
     public void refreshOntologyCache(String routeId) throws OntologyServiceException {
-        validateRoute(routeId);
+        CamelRouteTemplate route = requireRoute(routeId);
+        OntologySource source = sourceOf(route);
         log.info("Refreshing ontology cache for route: {}", routeId);
-        String cacheKey = buildCacheKey(routeId);
-        ontologyCache.invalidate(cacheKey);
-        // Reload immediately
-        ontologyCache.get(cacheKey, k -> loadOntologyElements(routeId));
+        // Load first and only then replace, so a failed refresh keeps the copy we already have.
+        CachedOntology fresh = loadOrThrow(source, routeId);
+        if (cacheEnabled) {
+            ontologyCache.put(source, CompletableFuture.completedFuture(fresh));
+        }
     }
 
     @Override
     public void clearOntologyCache(String routeId) {
-        String cacheKey = buildCacheKey(routeId);
-        ontologyCache.invalidate(cacheKey);
+        CamelRouteTemplate route = routeService.getRoute(routeId);
+        if (route == null) {
+            log.debug("Not clearing ontology cache for unknown route: {}", routeId);
+            return;
+        }
+        ontologyCache.synchronous().invalidate(sourceOf(route));
         log.info("Cleared ontology cache for route: {}", routeId);
     }
 
     @Override
     public CacheStatistics getCacheStatistics() {
-        CacheStats stats = ontologyCache.stats();
+        CacheStats stats = ontologyCache.synchronous().stats();
         return new CacheStatistics(
                 stats.hitCount(),
                 stats.missCount(),
                 stats.totalLoadTime(),
                 stats.evictionCount(),
-                ontologyCache.estimatedSize()
+                ontologyCache.synchronous().estimatedSize()
         );
     }
 
+    /**
+     * Starts loading a route's ontology in the background and returns at once. A read that arrives while the load
+     * is running waits for that same load rather than starting another one.
+     */
     @Override
     public void warmCache(String routeId) {
+        if (!cacheEnabled) {
+            return;
+        }
         try {
+            CamelRouteTemplate route = routeService.getRoute(routeId);
+            if (route == null) {
+                log.debug("Not warming ontology cache for unknown route: {}", routeId);
+                return;
+            }
             log.info("Warming cache for route: {}", routeId);
-            String cacheKey = buildCacheKey(routeId);
-            ontologyCache.get(cacheKey, k -> loadOntologyElements(routeId));
+            ontologyCache.get(sourceOf(route)).whenComplete((loaded, error) -> {
+                if (error != null) {
+                    log.warn("Failed to warm ontology cache for route: {}", routeId, unwrap(error));
+                }
+            });
         } catch (Exception e) {
             log.warn("Failed to warm cache for route: {}", routeId, e);
         }
     }
 
-    /**
-     * Loads ontology elements from Anzo for a specific route.
-     */
-    private List<OntologyElement> loadOntologyElements(String routeId) {
-        log.info("Loading ontology elements from Anzo for route: {}", routeId);
-        List<OntologyElement> elements = new ArrayList<>();
-
-        try {
-            CamelRouteTemplate route = routeService.getRoute(routeId);
-            Datasources datasource = route.getDatasources();
-            String graphmartUri = route.getGraphMartUri();
-            String layerUris = String.join(",", layerService.getLayerUris(route));
-
-            AnzoClient client = new SimpleAnzoClient(
-                    datasource.getUrl(),
-                    datasource.getUsername(),
-                    datasource.getPassword(),
-                    queryTimeout,
-                    datasource.isValidateCertificate()
-            );
-
-            // Query for classes
-            elements.addAll(queryClasses(client, graphmartUri, layerUris));
-
-            // Query for properties
-            elements.addAll(queryProperties(client, graphmartUri, layerUris));
-
-            // Query for individuals (limited to maxResults to avoid overwhelming the cache)
-            elements.addAll(queryIndividuals(client, graphmartUri, layerUris));
-
-            log.info("Loaded {} ontology elements for route: {}", elements.size(), routeId);
-        } catch (Exception e) {
-            log.error("Failed to load ontology elements for route: {}", routeId, e);
+    private CamelRouteTemplate requireRoute(String routeId) throws OntologyServiceException {
+        CamelRouteTemplate route = routeService.getRoute(routeId);
+        if (route == null) {
+            throw new OntologyServiceException("Route not found: " + routeId);
         }
+        return route;
+    }
 
-        return elements;
+    private OntologySource sourceOf(CamelRouteTemplate route) {
+        Datasources datasource = route.getDatasources();
+        return new OntologySource(
+                datasource.getDataSourceId(),
+                datasource.getUrl(),
+                datasource.getUsername(),
+                datasource.getPassword(),
+                datasource.isValidateCertificate(),
+                route.getGraphMartUri(),
+                String.join(",", layerService.getLayerUris(route)));
+    }
+
+    private CachedOntology await(OntologySource source, String routeId) throws OntologyServiceException {
+        CompletableFuture<CachedOntology> future = ontologyCache.get(source);
+        try {
+            return future.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new OntologyServiceException("Interrupted while loading ontology for route: " + routeId, e);
+        } catch (ExecutionException e) {
+            // Caffeine drops failed loads too, but asynchronously; remove it now so the next read retries.
+            ontologyCache.asMap().remove(source, future);
+            throw loadFailure(routeId, unwrap(e));
+        }
+    }
+
+    private CachedOntology loadOrThrow(OntologySource source, String routeId) throws OntologyServiceException {
+        try {
+            return loadOntology(source);
+        } catch (OntologyLoadException e) {
+            throw loadFailure(routeId, e);
+        }
+    }
+
+    private static OntologyServiceException loadFailure(String routeId, Throwable cause) {
+        return new OntologyServiceException("Failed to load ontology for route: " + routeId, cause);
+    }
+
+    private static Throwable unwrap(Throwable t) {
+        return (t instanceof CompletionException || t instanceof ExecutionException) && t.getCause() != null
+                ? t.getCause() : t;
+    }
+
+    /**
+     * Creates the client used to read an ontology. Tests override this.
+     */
+    AnzoClient createClient(OntologySource source) {
+        return new SimpleAnzoClient(source.url(), source.username(), source.password(), queryTimeout,
+                source.validateCertificate());
+    }
+
+    /**
+     * Loads ontology elements from Anzo. Throws {@link OntologyLoadException} if any of the queries fails, so that
+     * neither an empty nor a partial result is cached.
+     */
+    CachedOntology loadOntology(OntologySource source) {
+        log.info("Loading ontology elements from Anzo for {}", source);
+        AnzoClient client = createClient(source);
+        List<OntologyElement> elements = new ArrayList<>();
+        elements.addAll(queryClasses(client, source.graphmartUri(), source.layerUris()));
+        elements.addAll(queryProperties(client, source.graphmartUri(), source.layerUris()));
+        // Individuals are limited to maxResults to avoid overwhelming the cache
+        elements.addAll(queryIndividuals(client, source.graphmartUri(), source.layerUris()));
+        log.info("Loaded {} ontology elements for {}", elements.size(), source);
+        return new CachedOntology(List.copyOf(elements), Instant.now());
     }
 
     /**
@@ -220,7 +319,7 @@ public class OntologyServiceImpl implements OntologyService {
                 PREFIX owl: <http://www.w3.org/2002/07/owl#>
                 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-                
+
                 SELECT DISTINCT ?uri
                   (GROUP_CONCAT(DISTINCT ?labelX;   SEPARATOR="\\n") AS ?label)
                   (GROUP_CONCAT(DISTINCT ?commentX; SEPARATOR="\\n") AS ?comment)
@@ -229,18 +328,17 @@ public class OntologyServiceImpl implements OntologyService {
                   VALUES ?typeIri { owl:Class rdfs:Class }
                   ?uri a ?typeIri .
                   BIND(LOCALNAME(?typeIri) AS ?typeX)
-                
+
                   OPTIONAL { ?uri rdfs:label   ?labelX }
                   OPTIONAL { ?uri rdfs:comment ?commentX }
-                
+
                   FILTER(isIRI(?uri))
                 }
                 GROUP BY ?uri
                 LIMIT %d
                 """, maxResults
         );
-        // Execute the query
-        return executeQuery(client, query, graphmartUri, layerUris, OntologyElementType.CLASS);
+        return executeQuery(client, query, graphmartUri, layerUris, OntologyElementType.CLASS, "classes");
     }
 
     /**
@@ -281,8 +379,7 @@ public class OntologyServiceImpl implements OntologyService {
                 LIMIT %d
                 """, maxResults
         );
-        // Execute the query
-        return executeQuery(client, query, graphmartUri, layerUris, null);
+        return executeQuery(client, query, graphmartUri, layerUris, null, "properties");
     }
 
     /**
@@ -293,7 +390,7 @@ public class OntologyServiceImpl implements OntologyService {
                 PREFIX owl: <http://www.w3.org/2002/07/owl#>
                 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-                
+
                 SELECT DISTINCT ?uri
                   (GROUP_CONCAT(DISTINCT ?labelX;   SEPARATOR="\\n") AS ?label)
                   (GROUP_CONCAT(DISTINCT ?commentX; SEPARATOR="\\n") AS ?comment)
@@ -301,32 +398,33 @@ public class OntologyServiceImpl implements OntologyService {
                 WHERE {
                   # Pick named individuals
                   ?uri a owl:NamedIndividual .
-                
+
                   # Collect asserted class types for each individual (exclude owl:NamedIndividual)
                   OPTIONAL {
                     ?uri a ?t .
                     FILTER(isIRI(?t) && ?t != owl:NamedIndividual)
                     BIND(LOCALNAME(?t) AS ?typeX)
                   }
-                
+
                   OPTIONAL { ?uri rdfs:label   ?labelX }
                   OPTIONAL { ?uri rdfs:comment ?commentX }
-                
+
                   FILTER(isIRI(?uri))
                 }
                 GROUP BY ?uri
                 LIMIT %d
                 """, maxResults
         );
-        // Execute the query
-        return executeQuery(client, query, graphmartUri, layerUris, OntologyElementType.INDIVIDUAL);
+        return executeQuery(client, query, graphmartUri, layerUris, OntologyElementType.INDIVIDUAL, "individuals");
     }
 
     /**
      * Execute a SPARQL query and parse results into OntologyElements.
+     *
+     * @throws OntologyLoadException if the query or parsing fails
      */
     private List<OntologyElement> executeQuery(AnzoClient client, String query, String graphmartUri,
-                                               String layerUris, OntologyElementType type) {
+                                               String layerUris, OntologyElementType type, String what) {
         List<OntologyElement> elements = new ArrayList<>();
 
         try {
@@ -375,10 +473,10 @@ public class OntologyServiceImpl implements OntologyService {
                 }
             }
         } catch (InterruptedException e) {
-            log.error("Ontology query interrupted", e);
             Thread.currentThread().interrupt();
+            throw new OntologyLoadException("Interrupted while querying ontology " + what, e);
         } catch (Exception e) {
-            log.error("Failed to execute ontology query", e);
+            throw new OntologyLoadException("Failed to query ontology " + what + ": " + e.getMessage(), e);
         }
 
         return elements;
@@ -388,16 +486,6 @@ public class OntologyServiceImpl implements OntologyService {
         String lowerPrefix = prefix.toLowerCase();
         return element.getUri().toLowerCase().contains(lowerPrefix)
                 || element.getLabel().toLowerCase().contains(lowerPrefix);
-    }
-
-    private void validateRoute(String routeId) throws OntologyServiceException {
-        if (!routeService.routeExists(routeId)) {
-            throw new OntologyServiceException("Route not found: " + routeId);
-        }
-    }
-
-    private String buildCacheKey(String routeId) {
-        return "ontology:" + routeId;
     }
 
     /**

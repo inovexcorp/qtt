@@ -127,8 +127,8 @@ Details: [Caching](../admin/caching.md).
 | Variable | Default | Description |
 |---|---|---|
 | `ONTO_CACHE_ENABLED` | `true` | Cache ontology lookups for editor completion and SPARQi |
-| `ONTO_CACHE_TTL` | `60` | Minutes an entry is kept |
-| `ONTO_CACHE_MAX_ENTRIES` | `20` | Routes kept at once |
+| `ONTO_CACHE_TTL` | `60` | Minutes before an entry is reloaded in the background |
+| `ONTO_CACHE_MAX_ENTRIES` | `20` | Ontologies (distinct sources) kept at once |
 | `ONTO_CACHE_QUERY_TIMEOUT` | `30` | Seconds allowed for an ontology query |
 | `ONTO_CACHE_QUERY_LIMIT` | `1000` | Most elements read per query |
 
