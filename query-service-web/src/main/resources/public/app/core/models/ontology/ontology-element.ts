@@ -35,6 +35,7 @@ export type OntologyElementType =
   | 'objectProperty'
   | 'datatypeProperty'
   | 'annotationProperty'
+  | 'property'
   | 'individual'
   | 'all';
 

@@ -75,6 +75,8 @@ def ontology_cache_checks(route, ds_id, layers, layer_csv, n, cleanup):
     """The ontology cache: served from memory, metadata, refresh, clear/warm, shared sources, route edits, failures."""
     s, els, t = ontology(route)
     check("ontology served from cache", s == 200 and len(els) == n and t < 1.0, f"({t * 1000:.0f} ms)")
+    unknown = [e["uri"] for e in els or [] if e["type"] == "unknown"]
+    check("every element has a known type", not unknown, f"({len(unknown)} unknown)")
     classes = [e for e in els if e["type"] == "class"]
     term = (classes[0]["label"] if classes else els[0]["label"])[:4].lower()
     kind = "class" if classes else "all"

@@ -11,6 +11,8 @@ public enum OntologyElementType {
     OBJECT_PROPERTY("objectProperty", "Object Property"),
     DATATYPE_PROPERTY("datatypeProperty", "Datatype Property"),
     ANNOTATION_PROPERTY("annotationProperty", "Annotation Property"),
+    /** A property typed only rdf:Property, with no more specific OWL property type. */
+    PROPERTY("property", "Property"),
     INDIVIDUAL("individual", "Individual"),
     ALL("all", "All Types"),
     UNKNOWN("unknown", "Unknown");
@@ -23,6 +25,13 @@ public enum OntologyElementType {
     OntologyElementType(String value, String displayName) {
         this.value = value;
         this.displayName = displayName;
+    }
+
+    /**
+     * @return true for the property types (object, datatype, annotation and plain rdf:Property)
+     */
+    public boolean isProperty() {
+        return this == OBJECT_PROPERTY || this == DATATYPE_PROPERTY || this == ANNOTATION_PROPERTY || this == PROPERTY;
     }
 
     @JsonValue

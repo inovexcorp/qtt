@@ -183,19 +183,33 @@ public class OntologyElementLookupToolTest {
 
     @Test
     public void testGetAllProperties_AllTypes() throws Exception {
-        List<OntologyElement> properties = Arrays.asList(
-                new OntologyElement("http://example.com/knows", "knows", OntologyElementType.OBJECT_PROPERTY),
-                new OntologyElement("http://example.com/name", "name", OntologyElementType.DATATYPE_PROPERTY)
-        );
-
-        when(ontologyService.getOntologyElements("test-route", OntologyElementType.ALL, null, 50))
-                .thenReturn(properties);
+        when(ontologyService.getOntologyElements(anyString(), any(), isNull(), anyInt()))
+                .thenReturn(Collections.emptyList());
+        when(ontologyService.getOntologyElements("test-route", OntologyElementType.OBJECT_PROPERTY, null, 50))
+                .thenReturn(List.of(new OntologyElement("http://example.com/knows", "knows", OntologyElementType.OBJECT_PROPERTY)));
+        when(ontologyService.getOntologyElements("test-route", OntologyElementType.DATATYPE_PROPERTY, null, 49))
+                .thenReturn(List.of(new OntologyElement("http://example.com/name", "name", OntologyElementType.DATATYPE_PROPERTY)));
+        when(ontologyService.getOntologyElements("test-route", OntologyElementType.PROPERTY, null, 48))
+                .thenReturn(List.of(new OntologyElement("http://example.com/p", "p", OntologyElementType.PROPERTY)));
 
         String result = tool.getAllProperties(null, null);
 
         JsonNode json = objectMapper.readTree(result);
         assertTrue(json.get("success").asBoolean());
-        assertEquals(2, json.get("resultCount").asInt());
+        assertEquals(3, json.get("resultCount").asInt());
+        // "all" asks for property types only, never classes or individuals
+        verify(ontologyService, never()).getOntologyElements(anyString(), eq(OntologyElementType.ALL), any(), anyInt());
+        verify(ontologyService, never()).getOntologyElements(anyString(), eq(OntologyElementType.CLASS), any(), anyInt());
+    }
+
+    @Test
+    public void testGetAllProperties_PlainRdfProperties() throws Exception {
+        when(ontologyService.getOntologyElements(anyString(), any(), isNull(), anyInt()))
+                .thenReturn(Collections.emptyList());
+
+        tool.getAllProperties("property", null);
+
+        verify(ontologyService).getOntologyElements("test-route", OntologyElementType.PROPERTY, null, 50);
     }
 
     @Test
@@ -256,14 +270,12 @@ public class OntologyElementLookupToolTest {
                 "http://example.com/name"
         );
 
-        List<OntologyElement> allElements = Arrays.asList(
-                new OntologyElement("http://example.com/knows", "knows", OntologyElementType.OBJECT_PROPERTY),
-                new OntologyElement("http://example.com/name", "name", OntologyElementType.DATATYPE_PROPERTY),
-                new OntologyElement("http://example.com/Person", "Person", OntologyElementType.CLASS)
-        );
-
-        when(ontologyService.getOntologyElements("test-route", OntologyElementType.ALL, null, 1000))
-                .thenReturn(allElements);
+        when(ontologyService.getOntologyElements(anyString(), any(), isNull(), anyInt()))
+                .thenReturn(Collections.emptyList());
+        when(ontologyService.getOntologyElements("test-route", OntologyElementType.OBJECT_PROPERTY, null, 1000))
+                .thenReturn(List.of(new OntologyElement("http://example.com/knows", "knows", OntologyElementType.OBJECT_PROPERTY)));
+        when(ontologyService.getOntologyElements("test-route", OntologyElementType.PROPERTY, null, 1000))
+                .thenReturn(List.of(new OntologyElement("http://example.com/name", "name", OntologyElementType.PROPERTY)));
 
         String result = tool.getPropertyDetails(propertyUris);
 
