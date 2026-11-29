@@ -28,6 +28,7 @@ interface ElementStatistics {
   objectProperties: number;
   datatypeProperties: number;
   annotationProperties: number;
+  otherProperties: number;
   individuals: number;
   total: number;
 }
@@ -57,6 +58,7 @@ export class OntologyVisualizationDialogComponent implements OnInit {
     objectProperties: 0,
     datatypeProperties: 0,
     annotationProperties: 0,
+    otherProperties: 0,
     individuals: 0,
     total: 0
   };
@@ -132,6 +134,7 @@ export class OntologyVisualizationDialogComponent implements OnInit {
       objectProperties: this.elements.filter(e => e.type === 'objectProperty').length,
       datatypeProperties: this.elements.filter(e => e.type === 'datatypeProperty').length,
       annotationProperties: this.elements.filter(e => e.type === 'annotationProperty').length,
+      otherProperties: this.elements.filter(e => e.type === 'property').length,
       individuals: this.elements.filter(e => e.type === 'individual').length,
       total: this.elements.length
     };
@@ -146,6 +149,7 @@ export class OntologyVisualizationDialogComponent implements OnInit {
       'objectProperty': { label: 'Object Properties', icon: 'link', elements: [] },
       'datatypeProperty': { label: 'Datatype Properties', icon: 'data_object', elements: [] },
       'annotationProperty': { label: 'Annotation Properties', icon: 'comment', elements: [] },
+      'property': { label: 'Other Properties', icon: 'link', elements: [] },
       'individual': { label: 'Individuals', icon: 'person', elements: [] }
     };
 

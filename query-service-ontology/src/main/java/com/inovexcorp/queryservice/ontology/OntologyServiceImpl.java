@@ -459,12 +459,8 @@ public class OntologyServiceImpl implements OntologyService {
                     // Determine element type - use local variable to avoid overwriting for subsequent iterations
                     OntologyElementType elementType = type;
                     if (elementType == null) {
-                        String typeStr = bindingSet.getValue("type") != null ? bindingSet.getValue("type").stringValue() : "objectProperty";
-                        // Handle if multiple types were found...
-                        if (typeStr.contains("\n")) {
-                            typeStr = typeStr.substring(0, typeStr.indexOf("\n"));
-                        }
-                        elementType = OntologyElementType.fromValue(typeStr);
+                        elementType = propertyType(bindingSet.getValue("type") != null
+                                ? bindingSet.getValue("type").stringValue() : null);
                     }
 
                     if (uri != null) {
@@ -482,6 +478,27 @@ public class OntologyServiceImpl implements OntologyService {
         return elements;
     }
 
+    /**
+     * Picks the most specific type of a property from its GROUP_CONCAT'd type local names. Properties are usually
+     * typed both owl:XxxProperty and rdf:Property, in no particular order; the OWL type wins, and plain
+     * rdf:Property is only used when there is nothing more specific.
+     */
+    static OntologyElementType propertyType(String types) {
+        OntologyElementType best = OntologyElementType.PROPERTY;
+        for (String type : parseMultiValueBindingStatic(types)) {
+            OntologyElementType candidate = switch (type) {
+                case "ObjectProperty" -> OntologyElementType.OBJECT_PROPERTY;
+                case "DatatypeProperty" -> OntologyElementType.DATATYPE_PROPERTY;
+                case "AnnotationProperty" -> OntologyElementType.ANNOTATION_PROPERTY;
+                default -> OntologyElementType.PROPERTY;
+            };
+            if (candidate.ordinal() < best.ordinal()) {
+                best = candidate;
+            }
+        }
+        return best;
+    }
+
     private boolean matchesPrefix(OntologyElement element, String prefix) {
         String lowerPrefix = prefix.toLowerCase();
         return element.getUri().toLowerCase().contains(lowerPrefix)
@@ -496,6 +513,10 @@ public class OntologyServiceImpl implements OntologyService {
      * @return List of URIs, or empty list if value is null/empty
      */
     private List<String> parseMultiValueBinding(String value) {
+        return parseMultiValueBindingStatic(value);
+    }
+
+    private static List<String> parseMultiValueBindingStatic(String value) {
         if (value == null || value.trim().isEmpty()) {
             return Collections.emptyList();
         }

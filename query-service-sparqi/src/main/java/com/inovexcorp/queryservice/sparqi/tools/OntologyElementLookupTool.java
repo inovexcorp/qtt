@@ -33,6 +33,8 @@ public class OntologyElementLookupTool {
     private final ObjectMapper objectMapper;
     private static final int DEFAULT_LIMIT = 10;
     private static final int MAX_LIMIT = 100;
+    private static final List<OntologyElementType> PROPERTY_TYPES = List.of(OntologyElementType.OBJECT_PROPERTY,
+            OntologyElementType.DATATYPE_PROPERTY, OntologyElementType.ANNOTATION_PROPERTY, OntologyElementType.PROPERTY);
 
     /**
      * Creates a new OntologyElementLookupTool for a specific route.
@@ -67,7 +69,7 @@ public class OntologyElementLookupTool {
             List<String> searchTerms,
 
             @P(value = "Type of element to filter by: 'class', 'objectProperty', 'datatypeProperty', " +
-                    "'annotationProperty', 'individual', or 'all'", required = false)
+                    "'annotationProperty', 'property' (typed only rdf:Property), 'individual', or 'all'", required = false)
             String elementType,
 
             @P(value = "Maximum number of results to return per search term (default 10, max 100)", required = false)
@@ -161,7 +163,7 @@ public class OntologyElementLookupTool {
             "Use this to understand what properties you can use to connect or describe entities in SPARQL."
     })
     public String getAllProperties(
-            @P(value = "Type of property: 'objectProperty', 'datatypeProperty', 'annotationProperty', or 'all'", required = false)
+            @P(value = "Type of property: 'objectProperty', 'datatypeProperty', 'annotationProperty', 'property' (typed only rdf:Property), or 'all'", required = false)
             String propertyType,
 
             @P(value = "Maximum number of properties to return (default 50, max 100)", required = false)
@@ -173,9 +175,16 @@ public class OntologyElementLookupTool {
             int effectiveLimit = Math.min(limit != null ? limit : 50, MAX_LIMIT);
             OntologyElementType type = parsePropertyType(propertyType);
 
-            List<OntologyElement> properties = ontologyService.getOntologyElements(
-                    routeId, type, null, effectiveLimit
-            );
+            List<OntologyElement> properties = new ArrayList<>();
+            // "all" means every kind of property, not every element
+            List<OntologyElementType> types = type == OntologyElementType.ALL ? PROPERTY_TYPES : List.of(type);
+            for (OntologyElementType t : types) {
+                if (properties.size() >= effectiveLimit) {
+                    break;
+                }
+                properties.addAll(ontologyService.getOntologyElements(
+                        routeId, t, null, effectiveLimit - properties.size()));
+            }
 
             return createSuccessResponse(properties,
                     "Retrieved " + properties.size() + " properties from the ontology");
@@ -264,16 +273,14 @@ public class OntologyElementLookupTool {
             }
 
             // Get all properties and filter by URIs
-            List<OntologyElement> allProperties = ontologyService.getOntologyElements(
-                    routeId, OntologyElementType.ALL, null, 1000
-            );
+            List<OntologyElement> allProperties = new ArrayList<>();
+            for (OntologyElementType t : PROPERTY_TYPES) {
+                allProperties.addAll(ontologyService.getOntologyElements(routeId, t, null, 1000));
+            }
 
             Set<String> uriSet = new HashSet<>(propertyUris);
             List<OntologyElement> matchedProperties = allProperties.stream()
                     .filter(elem -> uriSet.contains(elem.getUri()))
-                    .filter(elem -> elem.getType() == OntologyElementType.OBJECT_PROPERTY
-                            || elem.getType() == OntologyElementType.DATATYPE_PROPERTY
-                            || elem.getType() == OntologyElementType.ANNOTATION_PROPERTY)
                     .collect(Collectors.toList());
 
             if (matchedProperties.isEmpty()) {
@@ -336,6 +343,9 @@ public class OntologyElementLookupTool {
             case "annotationproperty":
             case "annotation":
                 return OntologyElementType.ANNOTATION_PROPERTY;
+            case "property":
+            case "rdfproperty":
+                return OntologyElementType.PROPERTY;
             default:
                 return OntologyElementType.ALL;
         }

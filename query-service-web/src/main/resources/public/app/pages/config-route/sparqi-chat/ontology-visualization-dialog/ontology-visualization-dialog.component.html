@@ -20,6 +20,7 @@
         <mat-option value="objectProperty">Object Properties</mat-option>
         <mat-option value="datatypeProperty">Datatype Properties</mat-option>
         <mat-option value="annotationProperty">Annotation Properties</mat-option>
+        <mat-option value="property">Other Properties</mat-option>
         <mat-option value="individual">Individuals</mat-option>
       </mat-select>
     </mat-form-field>
@@ -46,7 +47,7 @@
       </div>
       <div class="stat-chip">
         <mat-icon>link</mat-icon>
-        {{statistics.objectProperties + statistics.datatypeProperties + statistics.annotationProperties}} Properties
+        {{statistics.objectProperties + statistics.datatypeProperties + statistics.annotationProperties + statistics.otherProperties}} Properties
       </div>
       <div class="stat-chip">
         <mat-icon>person</mat-icon>

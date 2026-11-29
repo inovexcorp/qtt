@@ -269,6 +269,7 @@ export class OntologyAutocompleteProvider implements monaco.languages.Completion
       case 'objectProperty':
       case 'datatypeProperty':
       case 'annotationProperty':
+      case 'property':
         return monaco.languages.CompletionItemKind.Property;
       case 'individual':
         return monaco.languages.CompletionItemKind.Value;
@@ -286,6 +287,7 @@ export class OntologyAutocompleteProvider implements monaco.languages.Completion
       'objectProperty': 'Object Property',
       'datatypeProperty': 'Datatype Property',
       'annotationProperty': 'Annotation Property',
+      'property': 'Property',
       'individual': 'Individual'
     };
     return labels[type] || type;

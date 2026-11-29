@@ -98,6 +98,7 @@ describe('OntologyVisualizationDialogComponent', () => {
         { uri: 'http://example.org/Class2', label: 'Class 2', type: 'class' },
         { uri: 'http://example.org/Property1', label: 'Property 1', type: 'objectProperty' },
         { uri: 'http://example.org/Property2', label: 'Property 2', type: 'datatypeProperty' },
+        { uri: 'http://example.org/Property3', label: 'Property 3', type: 'property' },
         { uri: 'http://example.org/Individual1', label: 'Individual 1', type: 'individual' }
       ];
 
@@ -108,8 +109,20 @@ describe('OntologyVisualizationDialogComponent', () => {
       expect(component.statistics.classes).toBe(2);
       expect(component.statistics.objectProperties).toBe(1);
       expect(component.statistics.datatypeProperties).toBe(1);
+      expect(component.statistics.otherProperties).toBe(1);
       expect(component.statistics.individuals).toBe(1);
-      expect(component.statistics.total).toBe(5);
+      expect(component.statistics.total).toBe(6);
+    });
+
+    it('should group plain rdf:Property elements instead of dropping them', () => {
+      const mockElements: OntologyElement[] = [
+        { uri: 'http://example.org/p', label: 'p', type: 'property' }
+      ];
+      mockOntologyService.getOntologyElements.mockReturnValue(of(mockElements));
+
+      component.ngOnInit();
+
+      expect(component.groupedElements.map(g => g.label)).toEqual(['Other Properties']);
     });
 
     it('should show warning when limit is reached', () => {

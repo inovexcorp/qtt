@@ -177,6 +177,7 @@ export class OntologyService {
       'objectProperty': 'Object Property',
       'datatypeProperty': 'Datatype Property',
       'annotationProperty': 'Annotation Property',
+      'property': 'Property',
       'individual': 'Individual',
       'all': 'All Types'
     };

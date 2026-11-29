@@ -222,6 +222,31 @@ class OntologyCacheBehaviorTest {
     }
 
     @Test
+    void propertyTypePrefersTheOwlTypeOverRdfProperty() {
+        // GROUP_CONCAT order is arbitrary; the OWL type must win either way
+        assertEquals(OntologyElementType.OBJECT_PROPERTY, OntologyServiceImpl.propertyType("Property\nObjectProperty"));
+        assertEquals(OntologyElementType.OBJECT_PROPERTY, OntologyServiceImpl.propertyType("ObjectProperty\nProperty"));
+        assertEquals(OntologyElementType.ANNOTATION_PROPERTY, OntologyServiceImpl.propertyType("Property\nAnnotationProperty"));
+        assertEquals(OntologyElementType.DATATYPE_PROPERTY, OntologyServiceImpl.propertyType("Property\nDatatypeProperty"));
+        assertEquals(OntologyElementType.PROPERTY, OntologyServiceImpl.propertyType("Property"));
+        assertEquals(OntologyElementType.PROPERTY, OntologyServiceImpl.propertyType(null));
+    }
+
+    @Test
+    void loadedPropertiesNeverComeBackUnknown() throws Exception {
+        route("r1", "ds1", "urn:gm1");
+        graphStudio = query -> query.contains("ObjectProperty")
+                ? "{\"head\":{\"vars\":[\"uri\",\"type\"]},\"results\":{\"bindings\":["
+                  + "{\"uri\":{\"type\":\"uri\",\"value\":\"urn:p1\"},\"type\":{\"type\":\"literal\",\"value\":\"Property\\nAnnotationProperty\"}},"
+                  + "{\"uri\":{\"type\":\"uri\",\"value\":\"urn:p2\"},\"type\":{\"type\":\"literal\",\"value\":\"Property\"}}]}}"
+                : results();
+        List<OntologyElement> all = service.getOntologyElements("r1", OntologyElementType.ALL, null, 100);
+        assertTrue(all.stream().noneMatch(e -> e.getType() == OntologyElementType.UNKNOWN));
+        assertEquals(List.of("urn:p1"), uris(service.getOntologyElements("r1", OntologyElementType.ANNOTATION_PROPERTY, null, 100)));
+        assertEquals(List.of("urn:p2"), uris(service.getOntologyElements("r1", OntologyElementType.PROPERTY, null, 100)));
+    }
+
+    @Test
     void sourceToStringLeavesOutThePassword() {
         var source = new OntologyServiceImpl.OntologySource("ds", "https://gs", "user", "s3cret", true, "urn:gm", "");
         assertFalse(source.toString().contains("s3cret"));
