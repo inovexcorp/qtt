@@ -5,7 +5,7 @@
          tests every QTT runtime with the same HTTP client stack. -->
     <groupId>com.inovexcorp.queryservice</groupId>
     <artifactId>query-service-it</artifactId>
-    <version>2.0.2-SNAPSHOT</version>
+    <version>2.0.2</version>
     <name>QTT :: Black-box Regression Suite</name>
     <description>
         HTTP-only regression tests run against a running QTT container (see scripts/stack.sh).
