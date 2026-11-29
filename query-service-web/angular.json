@@ -38,6 +38,7 @@
             ],
             "assets": [
               "src/main/resources/public/favicon.ico",
+              "src/main/resources/public/favicon.svg",
               "src/main/resources/public/assets"
             ],
             "styles": [
