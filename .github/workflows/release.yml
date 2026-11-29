@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+    # Docs-only merges publish the site (docs.yml) without cutting a release.
+    paths-ignore:
+      - 'docs/**'
+      - 'mkdocs.yml'
+      - '.github/workflows/docs.yml'
   workflow_dispatch:
 
 permissions:

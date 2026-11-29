@@ -24,8 +24,8 @@ Details: [Databases](../admin/databases.md).
 |---|---|---|
 | `KEYSTORE` | `etc/keystore` (`/opt/qtt/etc/keystore` in the image) | JKS keystore for HTTPS on port 8443 |
 | `PASSWORD` | `p@ssword1` | The keystore's password. **Change it** with your own keystore |
-| `QTT_BEHIND_PROXY` | `false` | Trust `X-Forwarded-*` / `Forwarded` headers from a reverse proxy |
-| `QTT_TRUSTED_PROXIES` | (none) | Addresses allowed to send those headers |
+| `QTT_BEHIND_PROXY` | `false` | Trust `X-Forwarded-*` headers from a reverse proxy (the standard `Forwarded` header isn't used). See [Running behind a reverse proxy](../admin/reverse-proxy.md) |
+| `QTT_TRUSTED_PROXIES` | (none) | Addresses, CIDRs or host names allowed to send those headers. Empty: any sender is trusted |
 | `JAVA_OPTS` | `-XX:+UseSerialGC -XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError` | JVM options (container image). Setting it replaces the default |
 
 Ports are fixed in the image: 8443 (HTTPS) and 8080 (HTTP). Map them to other host ports with `-p`.

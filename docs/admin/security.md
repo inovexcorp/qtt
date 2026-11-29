@@ -102,7 +102,7 @@ Sessions live in encrypted cookies, so any instance can serve any user. Give eve
 `OIDC_CLIENT_SECRET` and, if you set one, the same `OIDC_SESSION_SECRET` (at least 32 characters).
 
 Behind a TLS-terminating proxy, also set `QTT_BEHIND_PROXY` and `QTT_TRUSTED_PROXIES`
-([Behind a reverse proxy](installation.md#behind-a-reverse-proxy)).
+([Running behind a reverse proxy](reverse-proxy.md)).
 
 ### Calling the management API from scripts
 
@@ -129,7 +129,7 @@ It's linked from the user menu and the quick-actions bar. Set `QTT_API_DOCS_ENAB
 
 The docs list every endpoint, parameter and required role, but never data or secrets. Turn them off if you'd rather
 not publish the API's shape to everyone who can reach the UI. Behind a reverse proxy, `/api-docs` falls under the
-same rules as the UI (see the [nginx example](installation.md#behind-a-reverse-proxy)).
+same rules as the UI (see the [nginx example](reverse-proxy.md#nginx)).
 
 ### If the identity provider is down
 
@@ -228,8 +228,8 @@ should send an OIDC access token from their own sign-in, not an API key.
 ### Exposing only the query routes
 
 The query routes share ports 8443/8080 with the UI, so separate them by path at your reverse proxy: expose `/query/`
-to the networks your applications use, and keep `/` and `/queryrest/` internal. See the nginx example in
-[Behind a reverse proxy](installation.md#behind-a-reverse-proxy).
+to the networks your applications use, and keep `/` and `/queryrest/` internal. See the nginx and Caddy examples in
+[Running behind a reverse proxy](reverse-proxy.md).
 
 ## Templates
 

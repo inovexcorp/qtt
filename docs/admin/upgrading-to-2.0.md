@@ -405,7 +405,7 @@ To keep the UI internal and expose only the query routes, route by path. See
 [Exposing only the query routes](security.md#exposing-only-the-query-routes).
 
 If you use the live pages through a proxy, make sure it doesn't buffer `/queryrest/api/events`. See
-[Behind a reverse proxy](installation.md#behind-a-reverse-proxy). If it does, the UI
+[Running behind a reverse proxy](reverse-proxy.md). If it does, the UI
 falls back to polling, which still works.
 
 ---

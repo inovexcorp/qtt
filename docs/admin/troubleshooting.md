@@ -95,11 +95,12 @@ Sign-in problems are logged by `io.quarkus.oidc`; raise it to see the details:
 
 | Symptom | Cause and fix |
 |---|---|
-| The IdP shows "Invalid parameter: redirect_uri" | The client's valid redirect URIs don't match the URL QTT sends. Behind a TLS proxy, QTT builds `http://` URLs: set `QTT_BEHIND_PROXY=true` (and `QTT_TRUSTED_PROXIES`), or `OIDC_FORCE_HTTPS_REDIRECT=true` |
+| The IdP shows "Invalid parameter: redirect_uri" | The client's valid redirect URIs don't match the URL QTT sends. Behind a TLS proxy, QTT builds `http://` URLs: set `QTT_BEHIND_PROXY=true` (and `QTT_TRUSTED_PROXIES`) and have the proxy send `X-Forwarded-Proto`, or set `OIDC_FORCE_HTTPS_REDIRECT=true` |
 | Scripts get `401` with a valid token | The token isn't issued for QTT; the log shows `Audience (aud) claim … doesn't contain an acceptable identifier`. Add an audience mapper for `qtt` to the calling client, or set `OIDC_TOKEN_AUDIENCE` |
 | `401` with `Issuer (iss) claim value … doesn't match` | `OIDC_AUTH_SERVER_URL` differs from the issuer in the tokens (`http` vs `https`, or an internal vs public host). Use the public issuer URL; for Keycloak behind a proxy, set its `--hostname` |
 | Everyone sees "No access to QTT" | QTT finds no QTT role in the token. Check `OIDC_ROLES_CLAIM` / `OIDC_ROLES_SOURCE` for your IdP, and that names in `OIDC_*_GROUPS` match the token exactly (case-sensitive) |
-| A `400` or blank page from the proxy after login | The session cookies exceed the proxy's header limit. Allow at least 8 KB (nginx: `large_client_header_buffers 4 16k;`), and grant access with a few roles rather than many groups |
+| A `502` from the proxy right after signing in | The sign-in response's cookies (about 5 KB) exceed the proxy's response header buffer; nginx logs *upstream sent too big header*. nginx: `proxy_buffer_size 32k; proxy_buffers 8 32k; proxy_busy_buffers_size 64k;` ([Running behind a reverse proxy](reverse-proxy.md#nginx)) |
+| A `400` or blank page from the proxy after login | The session cookies exceed the proxy's request header limit. nginx: `large_client_header_buffers 4 32k;`. Grant access with a few roles rather than many groups |
 | Startup fails with an SSL handshake error to the IdP | The IdP's certificate is from a private CA: set `OIDC_TRUSTSTORE_FILE` ([Identity provider with a private CA](security.md#identity-provider-with-a-private-ca)) |
 | Your scripts' state-changing requests get `403` | They use a browser session cookie without `X-Requested-With`. Use a bearer token instead |
 | Users are signed out of QTT but not the IdP | The IdP doesn't support RP-initiated logout; only the QTT session ends |
@@ -136,7 +137,7 @@ check the TTL isn't too short ([How results are keyed](caching.md#how-results-ar
 
 | Symptom | Cause and fix |
 |---|---|
-| Pages show **Reconnecting** instead of **Live** | A proxy buffers or cuts the live-updates stream. Pages still update by polling. See [Behind a reverse proxy](installation.md#behind-a-reverse-proxy) |
+| Pages show **Reconnecting** instead of **Live** | A proxy buffers or cuts the live-updates stream. Pages still update by polling. See [Running behind a reverse proxy](reverse-proxy.md) |
 | Endpoint URLs in the UI are wrong (internal host name) | Set `QUERY_BASE_URL` to the public query URL |
 | No SPARQi button | SPARQi is off, or you don't have the editor role ([SPARQi setup](sparqi.md#troubleshooting)) |
 | Buttons are missing | Your role doesn't allow those actions; Settings › Sign-in shows the role you have |
