@@ -10,6 +10,11 @@
   <name>QTT :: Query Service Web</name>
   <description>Angular UI, packaged under META-INF/resources so the Quarkus application serves it at /.</description>
 
+  <properties>
+    <!-- The frontend plugin's npm goal ignores -DskipTests; the test execution below opts in explicitly. -->
+    <skipTests>false</skipTests>
+  </properties>
+
   <build>
     <plugins>
       <plugin>
@@ -49,6 +54,8 @@
             </goals>
             <phase>prepare-package</phase>
             <configuration>
+              <!-- Skipped with -DskipTests so image builds don't need a browser (no Google Chrome on linux/arm64). -->
+              <skip>${skipTests}</skip>
               <arguments>test -- --watch=false --coverage</arguments>
             </configuration>
           </execution>
