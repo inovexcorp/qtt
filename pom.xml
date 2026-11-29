@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.inovexcorp.queryservice</groupId>
     <artifactId>query-service</artifactId>
-    <version>2.0.3-SNAPSHOT</version>
+    <version>2.0.3</version>
 
     <name>QTT</name>
     <description>Query Templating Tool system for RDF-based SPARQL query templating and execution</description>
@@ -57,7 +57,7 @@
         <developerConnection>scm:git:git@github.com:inovexcorp/qtt.git</developerConnection>
         <url>https://github.com/inovexcorp/qtt</url>
         <connection>scm:git:git@github.com:inovexcorp/qtt.git</connection>
-        <tag>HEAD</tag>
+        <tag>v2.0.3</tag>
     </scm>
 
     <dependencies>
