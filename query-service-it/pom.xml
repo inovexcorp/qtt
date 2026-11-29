@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <!-- Deliberately standalone (no parent): the suite must not inherit the runtime's dependency management, so it
          tests every QTT runtime with the same HTTP client stack. -->
     <groupId>com.inovexcorp.queryservice</groupId>
     <artifactId>query-service-it</artifactId>
-    <version>2.0.0-SNAPSHOT</version>
+    <version>2.0.0</version>
     <name>QTT :: Black-box Regression Suite</name>
     <description>
         HTTP-only regression tests run against a running QTT container (see scripts/stack.sh).
@@ -30,7 +28,7 @@
         <!-- QUERY_AUTH_DEFAULT of the stack under test (open or authenticated) -->
         <qtt.queryAuthDefault>open</qtt.queryAuthDefault>
         <qtt.oidc.realm>http://localhost:18180/realms/qtt</qtt.oidc.realm>
-        <it.groups/>
+        <it.groups />
         <it.excludedGroups>restart-setup,restart-verify</it.excludedGroups>
     </properties>
 
