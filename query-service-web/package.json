@@ -41,7 +41,7 @@
     "@types/d3-shape": "^3.2.0",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
-    "baseline-browser-mapping": "^2.9.11",
+    "baseline-browser-mapping": "^2.11.41",
     "playwright": "^1.65.1",
     "typescript": "~6.0.3",
     "vitest": "^5.0.0"
