@@ -322,7 +322,7 @@ Tests cover:
 ### Runtime Dependencies
 - Camel Quarkus (Quarkus 3.40, Camel 4.22), via `query-service-app`
 - RDF4J 4.2.1+
-- Java 17+
+- Java 25
 
 ## Troubleshooting
 

@@ -151,17 +151,13 @@ Health checks are typically executed automatically via the scheduler. See Config
 
 ### Manual Execution via REST API
 
-Health checks can be triggered manually through the Query Service REST API (if exposed):
+Health checks can be triggered manually through the Query Service REST API :
 
 ```bash
-# Check specific datasource
-curl -X POST https://localhost:8443/queryrest/api/datasources/{datasourceId}/health
-
-# Check all datasources
-curl -X POST https://localhost:8443/queryrest/api/datasources/health/check-all
+curl -X POST https://localhost:8443/queryrest/api/datasources/{datasourceId}/healthcheck
 ```
 
-*(Note: REST endpoints depend on implementation in query-service-route-builder module)*
+This checks one datasource. The endpoint is in `DataSourcesController` (query-service-route-builder).
 
 ## Dependencies
 
