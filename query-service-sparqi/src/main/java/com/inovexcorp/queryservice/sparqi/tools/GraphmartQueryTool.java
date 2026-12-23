@@ -46,6 +46,24 @@ public class GraphmartQueryTool {
     private static final int QUERY_TIMEOUT_SECONDS = 15;
     private static final int MAX_QUERY_LENGTH = 5000;
 
+    /** The parts of a query whose text is data: IRIs, string literals (long ones first) and comments. */
+    private static final Pattern IRI_STRING_OR_COMMENT = Pattern.compile(
+            "<[^<>\"{}|^`\\\\\\s]*>"
+                    + "|\"\"\"(?:[^\"\\\\]++|\\\\.|\"(?!\"\"))*+\"\"\""
+                    + "|'''(?:[^'\\\\]++|\\\\.|'(?!''))*+'''"
+                    + "|\"(?:[^\"\\\\\\n\\r]++|\\\\.)*+\""
+                    + "|'(?:[^'\\\\\\n\\r]++|\\\\.)*+'"
+                    + "|#[^\\n\\r]*", Pattern.DOTALL);
+
+    /** SELECT, after any PREFIX and BASE declarations; IRIs have been reduced to {@code <>}. */
+    private static final Pattern SELECT_QUERY = Pattern.compile(
+            "\\s*(?:(?:PREFIX\\s+[^\\s:<>]*:|BASE)\\s*<>\\s*)*+SELECT\\b", Pattern.CASE_INSENSITIVE);
+
+    /** An update keyword standing on its own, not part of a variable or a prefixed name. */
+    private static final Pattern UPDATE_KEYWORD = Pattern.compile(
+            "(?<![\\w?$:@-])(?:INSERT|DELETE|DROP|CLEAR|LOAD|CREATE|COPY|MOVE|ADD)(?![\\w:-])",
+            Pattern.CASE_INSENSITIVE);
+
     // Common label properties to try
     private static final String[] LABEL_PROPERTIES = {
         "http://www.w3.org/2000/01/rdf-schema#label",
@@ -236,31 +254,17 @@ public class GraphmartQueryTool {
     }
 
     /**
-     * Validates that the query is a safe SELECT query.
-     * Blocks INSERT, DELETE, DROP, CLEAR, LOAD, CREATE operations.
+     * Validates that the query is a safe SELECT query: after any comments and PREFIX/BASE declarations it must start
+     * with SELECT, and it may not contain an update keyword. Keywords count only where they are keywords, not inside
+     * IRIs, string literals, comments, variables or prefixed names (ex:address, "payload", ?created).
      */
     private boolean isSafeSelectQuery(String query) {
-        String normalized = query.trim().toUpperCase();
-
-        // Must start with SELECT (allowing whitespace/comments)
-        String trimmed = normalized.replaceFirst("^\\s*", "");
-        if (!trimmed.startsWith("SELECT")) {
-            return false;
-        }
-
-        // Block dangerous operations
-        String[] dangerousKeywords = {
-            "INSERT", "DELETE", "DROP", "CLEAR", "LOAD", "CREATE",
-            "COPY", "MOVE", "ADD"
-        };
-
-        for (String keyword : dangerousKeywords) {
-            if (normalized.contains(keyword)) {
-                return false;
-            }
-        }
-
-        return true;
+        String keywordsOnly = IRI_STRING_OR_COMMENT.matcher(query).replaceAll(token -> switch (token.group().charAt(0)) {
+            case '<' -> "<>";
+            case '#' -> " ";
+            default -> "''";
+        });
+        return SELECT_QUERY.matcher(keywordsOnly).lookingAt() && !UPDATE_KEYWORD.matcher(keywordsOnly).find();
     }
 
     /**
@@ -278,8 +282,8 @@ public class GraphmartQueryTool {
             int effectiveLimit = Math.min(existingLimit, limit);
             return matcher.replaceFirst("LIMIT " + effectiveLimit);
         } else {
-            // Add LIMIT clause at the end
-            return query.trim() + " LIMIT " + limit;
+            // Add LIMIT clause at the end, on its own line in case the query ends with a comment
+            return query.trim() + "\nLIMIT " + limit;
         }
     }
 

@@ -11,6 +11,9 @@ import java.nio.charset.StandardCharsets;
 @Slf4j
 public class AnzoProducer extends DefaultProducer {
 
+    /** Request header that overrides the endpoint's configured layers. Anything caching results must key on it. */
+    public static final String LAYERS_HEADER = "qtt-layers";
+
     private final AnzoEndpoint endpoint;
     private final AnzoClient anzoClient;
 
@@ -29,8 +32,8 @@ public class AnzoProducer extends DefaultProducer {
         // Use the AnzoClient implementation to query the graphmart.
         QueryResponse response;
         // If optional layers specified in header, utilize them over pre-set layers during route creation to utilize anzoclient to query graphmart
-        if (exchange.getIn().getHeader("qtt-layers") != null) {
-            response = anzoClient.queryGraphmart(query, endpoint.getGraphmartUri(), exchange.getIn().getHeader("qtt-layers").toString(),
+        if (exchange.getIn().getHeader(LAYERS_HEADER) != null) {
+            response = anzoClient.queryGraphmart(query, endpoint.getGraphmartUri(), exchange.getIn().getHeader(LAYERS_HEADER).toString(),
                     AnzoClient.RESPONSE_FORMAT.RDFXML, endpoint.getTimeoutSeconds(), endpoint.isSkipCache());
         } else {
             response = anzoClient.queryGraphmart(query, endpoint.getGraphmartUri(), endpoint.getLayerUris(),

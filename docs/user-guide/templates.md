@@ -30,7 +30,7 @@ WHERE {
 LIMIT 5
 ```
 
-Routes return JSON-LD, so most templates are `CONSTRUCT` queries. The Test tab also shows `SELECT` results as a table.
+Routes return JSON-LD, so most templates are `CONSTRUCT` queries.
 
 ## Reading the request
 

@@ -204,43 +204,6 @@
   }
 }
 
-.tst-table-wrap {
-  max-height: 28rem;
-  overflow: auto;
-  border: 1px solid var(--qtt-card-border);
-  border-radius: 10px;
-}
-
-.tst-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8125rem;
-
-  th {
-    position: sticky;
-    top: 0;
-    padding: 0.5rem 0.75rem;
-    background: var(--mat-sys-surface-container);
-    font-weight: 500;
-    text-align: left;
-    color: var(--qtt-muted);
-    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  }
-  td {
-    padding: 0.4375rem 0.75rem;
-    border-top: 1px solid var(--qtt-card-border);
-    overflow-wrap: anywhere;
-    vertical-align: top;
-  }
-  tbody tr:hover {
-    background: var(--mat-sys-surface-container-low);
-  }
-  .tst-none {
-    text-align: center;
-    color: var(--qtt-muted);
-  }
-}
-
 .tst-json-out {
   max-height: 28rem;
   margin: 0;

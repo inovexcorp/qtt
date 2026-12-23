@@ -834,7 +834,7 @@ public class SparqiServiceImpl implements SparqiService {
                 datasource.getUsername(),
                 datasource.getPassword(),
                 30, // connect timeout
-                false // validate certificate
+                datasource.isValidateCertificate()
         );
 
         return new GraphmartQueryTool(

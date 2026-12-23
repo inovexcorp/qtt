@@ -165,13 +165,18 @@ public class RequestCoalescingService {
     /**
      * Completes an in-flight request with a failure.
      * Waiting requests will be notified and may proceed to make their own backend calls.
+     * <p>
+     * Does nothing when another request has taken over from this one (see {@link #forceLeadership}): that request is
+     * still running, and the ones waiting for it must not be told it failed. A late success needs no such check,
+     * because its result is just as good for them.
      *
      * @param cacheKey     the cache key
+     * @param leader       the registration that made the failed request the leader
      * @param errorMessage the error message
      */
-    public void failRequest(String cacheKey, String errorMessage) {
-        InFlightRequest request = inFlightRequests.remove(cacheKey);
-        if (request != null) {
+    public void failRequest(String cacheKey, RegistrationResult leader, String errorMessage) {
+        InFlightRequest request = inFlightRequests.get(cacheKey);
+        if (request != null && request.future() == leader.future() && inFlightRequests.remove(cacheKey, request)) {
             failures.incrementAndGet();
             request.future().complete(CoalescedResult.failure(errorMessage));
             log.debug("Failed in-flight request for cache key: {}", cacheKey);

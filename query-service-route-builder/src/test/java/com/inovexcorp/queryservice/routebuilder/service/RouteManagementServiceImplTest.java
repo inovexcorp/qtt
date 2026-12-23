@@ -9,6 +9,8 @@ import com.inovexcorp.queryservice.persistence.LayerAssociations;
 import com.inovexcorp.queryservice.persistence.LayerService;
 import com.inovexcorp.queryservice.persistence.RouteService;
 import com.inovexcorp.queryservice.persistence.RouteStopReason;
+import com.inovexcorp.queryservice.persistence.jpa.EmConsumer;
+import com.inovexcorp.queryservice.persistence.jpa.JpaTemplate;
 import com.inovexcorp.queryservice.routebuilder.CamelKarafComponent;
 import org.apache.camel.CamelContext;
 import org.apache.camel.Route;
@@ -76,6 +78,9 @@ public class RouteManagementServiceImplTest {
     @Mock
     private Route route;
 
+    @Mock
+    private JpaTemplate jpa;
+
     @Spy
     private QueryRouteUpdates routeUpdates = new QueryRouteUpdates();
 
@@ -114,6 +119,10 @@ public class RouteManagementServiceImplTest {
                         .camelRouteTemplate(inv.getArgument(0)).layerUris(inv.getArgument(1))
                         .templatesDirectory(testTemplateLocation).build());
         when(camelContext.getRouteController()).thenReturn(routeController);
+        org.mockito.Mockito.lenient().doAnswer(inv -> {
+            inv.getArgument(1, EmConsumer.class).accept(null);
+            return null;
+        }).when(jpa).tx(any(), any());
     }
 
     // ========================================
@@ -158,7 +167,7 @@ public class RouteManagementServiceImplTest {
         String layers = "layer1";
 
         when(dataSourceService.getDataSource(dataSourceId)).thenReturn(testDatasource);
-        when(routeService.routeExists(routeId)).thenReturn(true, false);
+        when(routeService.routeExists(routeId)).thenReturn(true);
         when(routeService.getRoute(routeId)).thenReturn(testTemplate);
 
         // Act
@@ -168,7 +177,7 @@ public class RouteManagementServiceImplTest {
         // Assert
         assertNotNull(result);
         verify(routeService).delete(routeId);
-        verify(camelContext, times(2)).addRoutes(any(RouteBuilder.class));
+        verify(camelContext).addRoutes(any(RouteBuilder.class));
     }
 
     @Test
@@ -229,7 +238,7 @@ public class RouteManagementServiceImplTest {
         String newDescription = "Modified description";
 
         when(dataSourceService.getDataSource(anyString())).thenReturn(testDatasource);
-        when(routeService.routeExists(routeId)).thenReturn(false);
+        when(routeService.routeExists(routeId)).thenReturn(true);
         when(routeService.getRoute(routeId)).thenReturn(testTemplate);
 
         // Act
@@ -247,7 +256,7 @@ public class RouteManagementServiceImplTest {
         // Arrange
         String routeId = "testRoute";
         when(dataSourceService.getDataSource(anyString())).thenReturn(testDatasource);
-        when(routeService.routeExists(routeId)).thenReturn(false);
+        when(routeService.routeExists(routeId)).thenReturn(true);
         when(routeService.getRoute(routeId)).thenReturn(testTemplate);
 
         // Act
@@ -267,7 +276,7 @@ public class RouteManagementServiceImplTest {
         testTemplate.setAccessPolicy("authenticated");
         testTemplate.setRequiredRoles("finance-apps");
         when(dataSourceService.getDataSource(anyString())).thenReturn(testDatasource);
-        when(routeService.routeExists(routeId)).thenReturn(false);
+        when(routeService.routeExists(routeId)).thenReturn(true);
         when(routeService.getRoute(routeId)).thenReturn(testTemplate);
         List<QueryRouteUpdates.Pending> seen = new java.util.ArrayList<>();
         org.mockito.Mockito.doAnswer(inv -> {
@@ -299,6 +308,34 @@ public class RouteManagementServiceImplTest {
             // the modify failed
         }
         assertFalse(routeUpdates.isUpdating(routeId));
+        // What was stored is untouched
+        verify(routeService, never()).delete(anyString());
+        verify(routeService, never()).add(any());
+    }
+
+    @Test
+    public void testModifyRoute_PutsTheOldCamelRouteBackWhenSavingFails() throws Exception {
+        String routeId = "testRoute";
+        testTemplate.setStatus("Stopped");
+        testTemplate.setStopReason(RouteStopReason.MANUAL);
+        when(dataSourceService.getDataSource(anyString())).thenReturn(testDatasource);
+        when(routeService.getRoute(routeId)).thenReturn(testTemplate);
+        when(layerService.getLayerUris(testTemplate)).thenReturn(List.of("old-layer"));
+        doThrow(new IllegalStateException("database down")).when(routeService).add(any());
+
+        try {
+            routeManagementService.modifyRoute(routeId, "", "test-ds", "d", "http://test", "t", "layer1",
+                    null, null, null);
+            fail("expected the failure to propagate");
+        } catch (IllegalStateException expected) {
+            assertEquals("database down", expected.getMessage());
+        }
+
+        org.mockito.InOrder order = inOrder(camelKarafComponent);
+        order.verify(camelKarafComponent).routeBuilder(any(), org.mockito.ArgumentMatchers.eq("layer1"));
+        order.verify(camelKarafComponent).routeBuilder(testTemplate, "old-layer");
+        verify(camelContext, times(2)).addRoutes(any(RouteBuilder.class));
+        verify(routeController, times(2)).stopRoute(routeId); // the new one, then the old one
     }
 
     // ========================================
@@ -320,7 +357,7 @@ public class RouteManagementServiceImplTest {
         when(routeService.getRoute(routeId)).thenReturn(mockTemplate);
         when(layerService.getLayerUris(mockTemplate)).thenReturn(layers);
         when(dataSourceService.getDataSource(testDatasource.getDataSourceId())).thenReturn(testDatasource);
-        when(routeService.routeExists(routeId)).thenReturn(false);
+        when(routeService.routeExists(routeId)).thenReturn(true);
 
         // Act
         CamelRouteTemplate result = routeManagementService.modifyRouteTemplate(routeId, newFreemarker);
@@ -328,7 +365,6 @@ public class RouteManagementServiceImplTest {
         // Assert
         assertNotNull(result);
         verify(routeService).delete(routeId);
-        verify(mockTemplate).setTemplateContent(newFreemarker);
         verify(camelContext).addRoutes(any(RouteBuilder.class));
     }
 
@@ -342,7 +378,7 @@ public class RouteManagementServiceImplTest {
         when(routeService.getRoute(routeId)).thenReturn(testTemplate);
         when(layerService.getLayerUris(testTemplate)).thenReturn(List.of("layer1"));
         when(dataSourceService.getDataSource(anyString())).thenReturn(testDatasource);
-        when(routeService.routeExists(routeId)).thenReturn(false);
+        when(routeService.routeExists(routeId)).thenReturn(true);
 
         // Act
         routeManagementService.modifyRouteTemplate(routeId, "new template");
@@ -483,7 +519,7 @@ public class RouteManagementServiceImplTest {
     /** Modifies testRoute (stored as {@code stored}) with the given template; returns the re-created route. */
     private CamelRouteTemplate modifyStored(CamelRouteTemplate stored, String freemarker) throws Exception {
         when(dataSourceService.getDataSource(anyString())).thenReturn(testDatasource);
-        when(routeService.routeExists("testRoute")).thenReturn(false);
+        when(routeService.routeExists("testRoute")).thenReturn(true);
         when(routeService.getRoute("testRoute")).thenReturn(stored);
         return routeManagementService.modifyRoute(
                 "testRoute", "?p={p}", "test-datasource", "d", "http://test", freemarker, "layer1", null, null, null);
@@ -588,7 +624,7 @@ public class RouteManagementServiceImplTest {
         when(routeService.getRoute("testRoute")).thenReturn(testTemplate);
         when(layerService.getLayerUris(testTemplate)).thenReturn(List.of("layer1"));
         when(dataSourceService.getDataSource(testDatasource.getDataSourceId())).thenReturn(testDatasource);
-        when(routeService.routeExists("testRoute")).thenReturn(false);
+        when(routeService.routeExists("testRoute")).thenReturn(true);
 
         CamelRouteTemplate result = routeManagementService.modifyRouteTemplate("testRoute", "new template");
 
@@ -730,7 +766,7 @@ public class RouteManagementServiceImplTest {
         // Arrange
         String routeId = "testRoute";
         when(dataSourceService.getDataSource(anyString())).thenReturn(testDatasource);
-        when(routeService.routeExists(routeId)).thenReturn(false);
+        when(routeService.routeExists(routeId)).thenReturn(true);
         when(routeService.getRoute(routeId)).thenReturn(testTemplate);
 
         // Act

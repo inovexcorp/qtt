@@ -232,11 +232,11 @@ class RequestCoalescingServiceTest {
         String cacheKey = "test:key:1";
         String errorMessage = "Backend error";
 
-        coalescingService.registerRequest(cacheKey); // Leader
+        RegistrationResult leader = coalescingService.registerRequest(cacheKey);
         RegistrationResult follower = coalescingService.registerRequest(cacheKey);
 
         // Act
-        coalescingService.failRequest(cacheKey, errorMessage);
+        coalescingService.failRequest(cacheKey, leader, errorMessage);
 
         // Assert
         Optional<CoalescedResult> result = coalescingService.awaitResult(follower, 1000);
@@ -250,24 +250,42 @@ class RequestCoalescingServiceTest {
     void failRequest_IncrementsFailureCount() {
         // Arrange
         String cacheKey = "test:key:1";
-        coalescingService.registerRequest(cacheKey);
+        RegistrationResult leader = coalescingService.registerRequest(cacheKey);
         long initialFailures = coalescingService.getFailureCount();
 
         // Act
-        coalescingService.failRequest(cacheKey, "error");
+        coalescingService.failRequest(cacheKey, leader, "error");
 
         // Assert
         assertEquals(initialFailures + 1, coalescingService.getFailureCount(), "Failure count should increment");
     }
 
     @Test
+    void failRequest_AfterATakeover_LeavesTheNewLeaderAlone() {
+        String cacheKey = "test:key:1";
+        RegistrationResult slow = coalescingService.registerRequest(cacheKey);
+        RegistrationResult takenOver = coalescingService.forceLeadership(cacheKey);
+        RegistrationResult waiting = coalescingService.registerRequest(cacheKey);
+
+        coalescingService.failRequest(cacheKey, slow, "late failure");
+
+        assertFalse(waiting.future().isDone(), "The new leader's waiters should keep waiting");
+        assertEquals(0, coalescingService.getFailureCount());
+        assertFalse(coalescingService.registerRequest(cacheKey).isLeader(), "The new leader is still in flight");
+
+        coalescingService.failRequest(cacheKey, takenOver, "own failure");
+        assertTrue(waiting.future().isDone(), "The new leader's own failure should reach its waiters");
+        assertEquals(0, coalescingService.getInFlightCount());
+    }
+
+    @Test
     void failRequest_RemovesInFlightEntry() {
         // Arrange
         String cacheKey = "test:key:1";
-        coalescingService.registerRequest(cacheKey);
+        RegistrationResult leader = coalescingService.registerRequest(cacheKey);
 
         // Act
-        coalescingService.failRequest(cacheKey, "error");
+        coalescingService.failRequest(cacheKey, leader, "error");
 
         // Assert
         assertEquals(0, coalescingService.getInFlightCount(), "Should have 0 in-flight requests after failure");

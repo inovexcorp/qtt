@@ -112,7 +112,8 @@ class RouteUpdateIT {
         }
         try {
             for (int change = 0; change < CHANGES; change++) {
-                String template = TEMPLATE.replace("SELECT", "SELECT /* v" + change + " */");
+                String template = TEMPLATE.replace("LIMIT 25", "LIMIT " + (100 + change));
+                assertThat(template).isNotEqualTo(TEMPLATE);
                 if (change % 2 == 0) {
                     modifyRoute(id, ds, GRAPHMART, template, LAYER, access).then().statusCode(200);
                 } else {

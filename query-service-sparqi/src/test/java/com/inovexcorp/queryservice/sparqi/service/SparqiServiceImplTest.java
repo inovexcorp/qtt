@@ -85,6 +85,36 @@ public class SparqiServiceImplTest {
         field.set(target, value);
     }
 
+    /** The tool sends the datasource's credentials, so it must follow that datasource's certificate setting. */
+    @Test
+    public void testGraphmartQueryToolFollowsTheDatasourceCertificateSetting() throws Exception {
+        com.inovexcorp.queryservice.persistence.DataSourceService dataSources =
+                mock(com.inovexcorp.queryservice.persistence.DataSourceService.class);
+        setPrivateField(service, "dataSourceService", dataSources);
+        com.inovexcorp.queryservice.sparqi.model.TestGenerationRequest request =
+                mock(com.inovexcorp.queryservice.sparqi.model.TestGenerationRequest.class);
+        when(request.getDataSourceId()).thenReturn("ds");
+        java.lang.reflect.Method create = SparqiServiceImpl.class.getDeclaredMethod("createGraphmartQueryTool",
+                com.inovexcorp.queryservice.sparqi.model.TestGenerationRequest.class);
+        create.setAccessible(true);
+
+        for (boolean validate : new boolean[]{true, false}) {
+            Datasources datasource = new Datasources("ds", "30", "1000", "user", "pass", "https://anzo.example.com");
+            datasource.setValidateCertificate(validate);
+            when(dataSources.getDataSource("ds")).thenReturn(datasource);
+
+            Object client = privateField(create.invoke(service, request), "anzoClient");
+
+            assertEquals(validate, privateField(client, "validateCertificate"));
+        }
+    }
+
+    private static Object privateField(Object target, String fieldName) throws Exception {
+        java.lang.reflect.Field field = target.getClass().getDeclaredField(fieldName);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
     @Test
     public void testActivate() {
         service.activate(config);

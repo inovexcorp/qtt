@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatIcon } from '@angular/material/icon';
 import { CacheInfo } from '../../../core/models/cache-info';
@@ -25,13 +24,13 @@ export function formatDuration(seconds: number | null | undefined): string {
 }
 
 /**
- * Whether a route's results are cached, for how long, and keyed on what. The settings can be edited even when the
+ * Whether a route's results are cached, and for how long. The settings can be edited even when the
  * server has no cache (they apply once it has one); the note says so.
  */
 @Component({
   selector: 'qtt-route-cache-fields',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatFormField, MatLabel, MatHint, MatError, MatSuffix, MatInput, MatSelect, MatOption,
+  imports: [ReactiveFormsModule, MatFormField, MatLabel, MatHint, MatError, MatSuffix, MatInput,
     MatSlideToggle, MatIcon],
   template: `
     <div class="rf-fields" [formGroup]="draft.form">
@@ -53,14 +52,6 @@ export function formatDuration(seconds: number | null | undefined): string {
             <span matTextSuffix>seconds</span>
             <mat-hint>{{ ttlHint() }}</mat-hint>
             <mat-error>At least 1 second</mat-error>
-          </mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>A cached result is reused for</mat-label>
-            <mat-select formControlName="cacheKeyStrategy">
-              <mat-option value="QUERY_HASH">The same SPARQL query</mat-option>
-              <mat-option value="ROUTE_PARAMS">The same request parameters</mat-option>
-            </mat-select>
-            <mat-hint>{{ strategyHint() }}</mat-hint>
           </mat-form-field>
         </div>
       }
@@ -85,8 +76,4 @@ export class RouteCacheFieldsComponent {
     const fallback = formatDuration(this.defaultTtl());
     return fallback ? `Empty: the server default, ${fallback}` : 'Empty: the server default';
   });
-
-  protected readonly strategyHint = computed(() => this.value().cacheKeyStrategy === 'ROUTE_PARAMS'
-    ? 'Cheaper to look up; right when the parameters fully decide the query'
-    : 'Safest: two requests share a result only if they build the same query');
 }
