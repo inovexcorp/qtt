@@ -62,6 +62,13 @@ public @interface SparqiServiceConfig {
     int llmMaxTokens() default 2000;
 
     /**
+     * Off by default: messages carry the user's text, route templates and data sampled from the graphmart.
+     *
+     * @return Whether to log full LLM requests and responses, and the full arguments of the tools the model calls.
+     */
+    boolean logMessages() default false;
+
+    /**
      * Sessions inactive for this duration will be cleaned up.
      *
      * @return Session timeout in minutes

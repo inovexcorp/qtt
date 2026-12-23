@@ -2,6 +2,7 @@ import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
 import { SparqiMetricsModalComponent } from './sparqi-metrics-modal.component';
 import { SparqiService } from '../../../core/services/sparqi.service';
@@ -26,6 +27,7 @@ describe('SparqiMetricsModalComponent', () => {
     await TestBed.configureTestingModule({
       imports: [HttpClientTestingModule, SparqiMetricsModalComponent],
       providers: [
+          provideNoopAnimations(),
           { provide: MatDialogRef, useValue: mockDialogRef },
           { provide: MAT_DIALOG_DATA, useValue: {} },
           { provide: SparqiService, useValue: mockSparqiService }
@@ -70,6 +72,18 @@ describe('SparqiMetricsModalComponent', () => {
     expect(component.isLoading).toBe(false);
     expect(component.sparqiChartData).toBeDefined();
     expect(component.sparqiPieChartData).toBeDefined();
+  });
+
+  it('should draw the token usage line', () => {
+    const record = (id: number, day: string, totalTokens: number) =>
+      ({ id, timestamp: new Date(day), totalTokens }) as unknown as SparqiMetricRecord;
+    mockSparqiService.getMetricsHistory.mockReturnValue(of([record(1, '2025-01-01', 100), record(2, '2025-01-02', 200)]));
+    mockSparqiService.getTokensByRoute.mockReturnValue(of(new Map([['route-1', 300]])));
+
+    fixture.detectChanges();
+
+    const line = fixture.nativeElement.querySelector('ngx-charts-line-chart .line-series path.line');
+    expect(line?.getAttribute('d')).toMatch(/^M/);
   });
 
   it('should handle error when loading metrics history', () => {

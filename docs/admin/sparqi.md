@@ -62,6 +62,7 @@ From inside a container, a proxy on the host is `host.docker.internal` (Docker) 
 | `SPARQI_LLM_MAX_TOKENS` | `4000` | Longest reply |
 | `SPARQI_SESSION_TIMEOUT` | `60` | Minutes of inactivity before a conversation ends |
 | `SPARQI_MAX_CONVO_HISTORY` | `50` | Messages kept per conversation |
+| `SPARQI_LOG_MESSAGES` | `false` | Log full LLM requests and responses. See [Data protection](#data-protection) |
 
 ## Usage and cost
 
@@ -80,6 +81,10 @@ Set them to your model's prices for a meaningful estimate. `SPARQI_METRICS_ENABL
 Each request sends the route's template, its graphmart and layer IRIs, the user's messages, and ontology terms looked
 up from Graph Studio. Generating test values can also send small samples of data read from the graphmart. Choose a
 provider and contract that fit your data, or run a local model. API keys are never shown in the UI.
+
+The QTT log records SPARQi activity such as the tools the model calls, the ontology terms they look up and the start of
+the queries they run. It doesn't record whole conversations unless `SPARQI_LOG_MESSAGES=true`, which logs every request
+and response in full, including any data in them. Turn it on only while troubleshooting.
 
 ## Troubleshooting
 

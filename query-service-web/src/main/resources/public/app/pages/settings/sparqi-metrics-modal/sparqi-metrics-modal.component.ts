@@ -3,6 +3,7 @@ import { MAT_DIALOG_DATA, MatDialogRef, MatDialogTitle, MatDialogContent, MatDia
 import { SparqiService } from '../../../core/services/sparqi.service';
 import { SparqiMetricRecord } from '../../../core/models/sparqi.models';
 import { ScaleType, LineChartModule, PieChartModule } from '@swimlane/ngx-charts';
+import { curveMonotoneX } from 'd3-shape';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton, MatButton } from '@angular/material/button';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -22,6 +23,9 @@ export class SparqiMetricsModalComponent implements OnInit {
   sparqiChartData: any[] | undefined;
   sparqiPieChartData: any[] | undefined;
   isLoading = false;
+
+  // ngx-charts takes the d3 curve function itself, not its name
+  readonly lineCurve = curveMonotoneX;
 
   // Color schemes
   sparqiChartColorScheme = {
