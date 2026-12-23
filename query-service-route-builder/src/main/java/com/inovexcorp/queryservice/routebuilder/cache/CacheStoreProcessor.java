@@ -2,6 +2,7 @@ package com.inovexcorp.queryservice.routebuilder.cache;
 
 import com.inovexcorp.queryservice.cache.CacheService;
 import com.inovexcorp.queryservice.cache.RequestCoalescingService;
+import com.inovexcorp.queryservice.cache.RequestCoalescingService.RegistrationResult;
 import com.inovexcorp.queryservice.persistence.CamelRouteTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,7 +49,7 @@ public class CacheStoreProcessor implements Processor {
         if (!cacheService.isAvailable()) {
             log.debug("Cache service not available for route: {}, skipping cache storage", routeTemplate.getRouteId());
             // Still complete coalescing if we're the leader (even though caching failed)
-            completeCoalescing(cacheKey, null, isCoalescingLeader, false);
+            completeCoalescing(exchange, cacheKey, null, isCoalescingLeader, false);
             return;
         }
 
@@ -63,7 +64,7 @@ public class CacheStoreProcessor implements Processor {
             String jsonResult = exchange.getIn().getBody(String.class);
             if (jsonResult == null || jsonResult.isEmpty()) {
                 log.warn("Empty result body for route: {}, not caching", routeTemplate.getRouteId());
-                completeCoalescing(cacheKey, null, isCoalescingLeader, false);
+                completeCoalescing(exchange, cacheKey, null, isCoalescingLeader, false);
                 return;
             }
 
@@ -86,13 +87,13 @@ public class CacheStoreProcessor implements Processor {
             }
 
             // Complete coalescing - notify waiting requests
-            completeCoalescing(cacheKey, jsonResult, isCoalescingLeader, true);
+            completeCoalescing(exchange, cacheKey, jsonResult, isCoalescingLeader, true);
 
         } catch (Exception e) {
             log.error("Error storing to cache for route '{}': {}",
                     routeTemplate.getRouteId(), e.getMessage(), e);
             // Complete coalescing with failure
-            completeCoalescing(cacheKey, null, isCoalescingLeader, false);
+            completeCoalescing(exchange, cacheKey, null, isCoalescingLeader, false);
             // Continue processing (fail-open behavior)
         }
     }
@@ -101,12 +102,14 @@ public class CacheStoreProcessor implements Processor {
      * Completes the coalescing future if this request was the leader.
      * This notifies all waiting (follower) requests.
      *
+     * @param exchange          the request's exchange
      * @param cacheKey          the cache key
      * @param result            the result to provide to waiting requests (null on failure)
      * @param isCoalescingLeader whether this request was the coalescing leader
      * @param success           whether the operation was successful
      */
-    private void completeCoalescing(String cacheKey, String result, Boolean isCoalescingLeader, boolean success) {
+    private void completeCoalescing(Exchange exchange, String cacheKey, String result, Boolean isCoalescingLeader,
+                                    boolean success) {
         if (cacheKey == null) {
             return;
         }
@@ -119,7 +122,9 @@ public class CacheStoreProcessor implements Processor {
                     coalescingService.completeRequest(cacheKey, result);
                     log.debug("Completed coalescing for cache key, notifying waiting requests");
                 } else {
-                    coalescingService.failRequest(cacheKey, "Backend request failed or returned empty result");
+                    RegistrationResult registration = exchange.getProperty(
+                            CacheCheckProcessor.COALESCING_REGISTRATION_PROPERTY, RegistrationResult.class);
+                    coalescingService.failRequest(cacheKey, registration, "Backend request failed or returned empty result");
                     log.debug("Failed coalescing for cache key, notifying waiting requests");
                 }
             }

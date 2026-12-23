@@ -2,6 +2,7 @@ package com.inovexcorp.queryservice.routebuilder.cache;
 
 import com.inovexcorp.queryservice.cache.CacheService;
 import com.inovexcorp.queryservice.cache.RequestCoalescingService;
+import com.inovexcorp.queryservice.cache.RequestCoalescingService.RegistrationResult;
 import com.inovexcorp.queryservice.persistence.CamelRouteTemplate;
 import org.apache.camel.Exchange;
 import org.apache.camel.Message;
@@ -10,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.concurrent.CompletableFuture;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -40,6 +43,7 @@ class CacheStoreProcessorTest {
     private static final int DEFAULT_TTL_SECONDS = 3600;
     private static final String ROUTE_ID = "test-route";
     private static final String CACHE_KEY = "qtt:cache:test-route:abc123";
+    private static final RegistrationResult REGISTRATION = new RegistrationResult(true, new CompletableFuture<>());
     private static final String JSON_RESULT = "{\"data\": \"test result\"}";
 
     @BeforeEach
@@ -124,13 +128,15 @@ class CacheStoreProcessorTest {
         when(cacheService.isAvailable()).thenReturn(false);
         when(cacheService.getCoalescingService()).thenReturn(coalescingService);
         when(coalescingService.isEnabled()).thenReturn(true);
+        when(exchange.getProperty(CacheCheckProcessor.COALESCING_REGISTRATION_PROPERTY, RegistrationResult.class))
+                .thenReturn(REGISTRATION);
 
         // Act
         processor.process(exchange);
 
         // Assert
         verify(cacheService, never()).put(anyString(), anyString(), anyInt());
-        verify(coalescingService).failRequest(eq(CACHE_KEY), anyString());
+        verify(coalescingService).failRequest(eq(CACHE_KEY), same(REGISTRATION), anyString());
     }
 
     // ========== Successful Storage and Coalescing Tests ==========
@@ -240,13 +246,15 @@ class CacheStoreProcessorTest {
         when(message.getBody(String.class)).thenReturn("");
         when(cacheService.getCoalescingService()).thenReturn(coalescingService);
         when(coalescingService.isEnabled()).thenReturn(true);
+        when(exchange.getProperty(CacheCheckProcessor.COALESCING_REGISTRATION_PROPERTY, RegistrationResult.class))
+                .thenReturn(REGISTRATION);
 
         // Act
         processor.process(exchange);
 
         // Assert
         verify(cacheService, never()).put(anyString(), anyString(), anyInt());
-        verify(coalescingService).failRequest(eq(CACHE_KEY), anyString());
+        verify(coalescingService).failRequest(eq(CACHE_KEY), same(REGISTRATION), anyString());
     }
 
     @Test
@@ -265,13 +273,15 @@ class CacheStoreProcessorTest {
         when(message.getBody(String.class)).thenReturn(null);
         when(cacheService.getCoalescingService()).thenReturn(coalescingService);
         when(coalescingService.isEnabled()).thenReturn(true);
+        when(exchange.getProperty(CacheCheckProcessor.COALESCING_REGISTRATION_PROPERTY, RegistrationResult.class))
+                .thenReturn(REGISTRATION);
 
         // Act
         processor.process(exchange);
 
         // Assert
         verify(cacheService, never()).put(anyString(), anyString(), anyInt());
-        verify(coalescingService).failRequest(eq(CACHE_KEY), anyString());
+        verify(coalescingService).failRequest(eq(CACHE_KEY), same(REGISTRATION), anyString());
     }
 
     // ========== Missing Cache Key Tests ==========
@@ -362,12 +372,14 @@ class CacheStoreProcessorTest {
                 .thenThrow(new RuntimeException("Storage error"));
         when(cacheService.getCoalescingService()).thenReturn(coalescingService);
         when(coalescingService.isEnabled()).thenReturn(true);
+        when(exchange.getProperty(CacheCheckProcessor.COALESCING_REGISTRATION_PROPERTY, RegistrationResult.class))
+                .thenReturn(REGISTRATION);
 
         // Act - should not throw
         processor.process(exchange);
 
         // Assert
-        verify(coalescingService).failRequest(eq(CACHE_KEY), anyString());
+        verify(coalescingService).failRequest(eq(CACHE_KEY), same(REGISTRATION), anyString());
     }
 
     // ========== Helper Methods ==========

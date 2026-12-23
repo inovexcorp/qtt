@@ -2,6 +2,7 @@ package com.inovexcorp.queryservice.routebuilder.cache;
 
 import com.inovexcorp.queryservice.cache.CacheService;
 import com.inovexcorp.queryservice.cache.RequestCoalescingService;
+import com.inovexcorp.queryservice.cache.RequestCoalescingService.RegistrationResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.camel.Exchange;
@@ -38,7 +39,9 @@ public class CacheCoalescingCleanupProcessor implements Processor {
                 Exception exception = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
                 String errorMessage = exception != null ? exception.getMessage() : "Unknown error";
 
-                coalescingService.failRequest(cacheKey, "Backend request failed: " + errorMessage);
+                RegistrationResult registration = exchange.getProperty(
+                        CacheCheckProcessor.COALESCING_REGISTRATION_PROPERTY, RegistrationResult.class);
+                coalescingService.failRequest(cacheKey, registration, "Backend request failed: " + errorMessage);
                 log.debug("Cleaned up coalescing state for cache key due to exception: {}", errorMessage);
             }
         }

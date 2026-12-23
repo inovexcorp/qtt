@@ -339,6 +339,36 @@ class CacheCheckProcessorTest {
         assertEquals(0, coalescing.getTimeoutCount());
     }
 
+    /** A slow request that fails after another took over must not send the new one's waiters to the backend. */
+    @Test
+    void aLateFailureLeavesTheRequestThatTookOverAlone() throws Exception {
+        RequestCoalescingService coalescing = RequestCoalescingService.builder()
+                .enabled(true).defaultTimeoutMs(50).build();
+        when(routeTemplate.getCacheEnabled()).thenReturn(true);
+        when(routeTemplate.getRouteId()).thenReturn(ROUTE_ID);
+        when(routeTemplate.getGraphMartUri()).thenReturn(GRAPHMART_URI);
+        when(cacheService.isAvailable()).thenReturn(true);
+        when(cacheService.get(anyString())).thenReturn(Optional.empty());
+        when(cacheService.getCoalescingService()).thenReturn(coalescing);
+        CacheCoalescingCleanupProcessor cleanup = new CacheCoalescingCleanupProcessor(cacheService);
+
+        try (DefaultCamelContext camel = new DefaultCamelContext()) {
+            Exchange slow = new DefaultExchange(camel);
+            slow.getIn().setBody(SPARQL_QUERY);
+            processor.process(slow);
+            Exchange tookOver = new DefaultExchange(camel);
+            tookOver.getIn().setBody(SPARQL_QUERY);
+            processor.process(tookOver); // waits for the slow one, times out and takes over
+            assertEquals(1, coalescing.getForcedTakeoverCount());
+
+            cleanup.process(slow);
+            assertEquals(1, coalescing.getInFlightCount(), "the request that took over is still running");
+
+            cleanup.process(tookOver);
+            assertEquals(0, coalescing.getInFlightCount());
+        }
+    }
+
     // ========== Coalescing Disabled Tests ==========
 
     @Test

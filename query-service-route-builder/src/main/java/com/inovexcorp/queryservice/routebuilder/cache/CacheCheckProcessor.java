@@ -37,6 +37,8 @@ public class CacheCheckProcessor implements Processor {
     public static final String CACHE_KEY_PROPERTY = "cacheKey";
     public static final String CACHE_CHECK_START_TIME = "cacheCheckStartTime";
     public static final String COALESCING_LEADER_PROPERTY = "coalescingLeader";
+    /** The leader's {@link RegistrationResult}, which it needs to report a failure. */
+    public static final String COALESCING_REGISTRATION_PROPERTY = "coalescingRegistration";
     public static final String COALESCED_HIT_PROPERTY = "coalescedHit";
 
     private final CacheService cacheService;
@@ -106,6 +108,7 @@ public class CacheCheckProcessor implements Processor {
                         // This request is the leader - proceed to Anzo
                         exchange.setProperty(CACHE_HIT_PROPERTY, false);
                         exchange.setProperty(COALESCING_LEADER_PROPERTY, true);
+                        exchange.setProperty(COALESCING_REGISTRATION_PROPERTY, registration);
                         long duration = System.currentTimeMillis() - startTime;
                         log.debug("Cache MISS for route '{}' - leader request proceeding to backend ({}ms)",
                                 routeTemplate.getRouteId(), duration);
@@ -145,6 +148,7 @@ public class CacheCheckProcessor implements Processor {
                             // The previous leader failed; this request makes the next attempt
                             exchange.setProperty(CACHE_HIT_PROPERTY, false);
                             exchange.setProperty(COALESCING_LEADER_PROPERTY, true);
+                            exchange.setProperty(COALESCING_REGISTRATION_PROPERTY, registration);
                             log.debug("Coalesced request failed for route '{}' - leading the next attempt",
                                     routeTemplate.getRouteId());
                         } else {
@@ -168,6 +172,7 @@ public class CacheCheckProcessor implements Processor {
                                 exchange.setProperty(CACHE_HIT_PROPERTY, false);
                                 // forceLeadership always returns true for shouldProceed
                                 exchange.setProperty(COALESCING_LEADER_PROPERTY, true);
+                                exchange.setProperty(COALESCING_REGISTRATION_PROPERTY, retryRegistration);
 
                                 long duration = System.currentTimeMillis() - startTime;
                                 log.warn("Coalesced request timed out for route '{}' - forced leadership takeover, proceeding to backend ({}ms)",
