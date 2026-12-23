@@ -11,7 +11,7 @@
   },
   "private": true,
   "dependencies": {
-    "@angular/animations": "^22.3.0",
+    "@angular/animations": "^22.3.3",
     "@angular/cdk": "^22.3.3",
     "@angular/common": "^22.3.3",
     "@angular/compiler": "^22.3.3",
@@ -20,7 +20,7 @@
     "@angular/localize": "^22.3.3",
     "@angular/material": "^22.3.3",
     "@angular/platform-browser": "^22.3.3",
-    "@angular/platform-browser-dynamic": "^22.3.0",
+    "@angular/platform-browser-dynamic": "^22.3.3",
     "@angular/router": "^22.3.3",
     "@swimlane/ngx-charts": "^25.0.4",
     "chart.js": "^4.6.2",
@@ -35,7 +35,7 @@
   "devDependencies": {
     "@angular/build": "^22.3.1",
     "@angular/cli": "~22.3.1",
-    "@angular/compiler-cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.3",
     "@types/d3-scale": "^4.0.8",
     "@types/d3-selection": "^3.0.13",
     "@types/d3-shape": "^3.2.0",
