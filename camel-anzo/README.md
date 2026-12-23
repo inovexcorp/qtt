@@ -15,7 +15,6 @@ The **camel-anzo** module provides a producer-only Camel component (`anzo://`) t
 - **Performance Tracking**: Automatic query duration measurement
 - **Configurable Timeouts**: Per-endpoint timeout configuration (0-600 seconds)
 - **Response Format Options**: Support for RDF/XML and JSON responses
-- **OSGi Bundle**: Deployable to Apache Karaf runtime environments
 
 ---
 
@@ -456,25 +455,6 @@ The module includes **290+ test cases** across 6 test classes:
 - `QueryResponseTest`: Response wrapping and data handling
 - `QueryExceptionTest`: Error handling and exception propagation
 
-### OSGi Bundle Deployment
-
-The module builds as an OSGi bundle for deployment to Apache Karaf.
-
-**Install in Karaf:**
-```bash
-# From Karaf console
-karaf@root()> bundle:install mvn:com.inovexcorp.queryservice/camel-anzo/1.0.33-SNAPSHOT
-Bundle ID: 123
-
-karaf@root()> bundle:start 123
-```
-
-**Verify installation:**
-```bash
-karaf@root()> bundle:list | grep camel-anzo
-123 | Active |  80 | 1.0.33.SNAPSHOT | QTT :: Anzo Camel Interface
-```
-
 ---
 
 ## Integration with Query Service
@@ -546,15 +526,9 @@ Routes are stored in the database and created at runtime:
 
 ### Enable Debug Logging
 
-**Log4j2 configuration:**
+In `application.properties`:
 ```properties
-logger.camel_anzo.name = com.inovexcorp.queryservice.camel.anzo
-logger.camel_anzo.level = DEBUG
-```
-
-**Karaf console:**
-```bash
-log:set DEBUG com.inovexcorp.queryservice.camel.anzo
+quarkus.log.category."com.inovexcorp.queryservice.camel.anzo".level=DEBUG
 ```
 
 ### Debugging Queries
@@ -755,7 +729,7 @@ public class QueryException extends IOException {
 
 ### Code Style
 
-- Java 17 language features
+- Java 25 language features
 - Lombok annotations for boilerplate reduction
 - SLF4J for logging (never `System.out`)
 - Comprehensive JavaDoc for public APIs
@@ -789,8 +763,6 @@ Copyright © 2024 InovexCorp. All rights reserved.
 - [Cambridge Semantics Anzo](https://cambridgesemantics.com/)
 - [SPARQL 1.1 Query Language](https://www.w3.org/TR/sparql11-query/)
 - [RDF 1.1 Concepts](https://www.w3.org/TR/rdf11-concepts/)
-- [OSGi Alliance](https://www.osgi.org/)
-- [Apache Karaf](https://karaf.apache.org/)
 
 ---
 
