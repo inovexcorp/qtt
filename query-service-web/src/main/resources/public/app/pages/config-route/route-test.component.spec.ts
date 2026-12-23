@@ -10,7 +10,7 @@ import { LayersService } from '../../core/services/layers.service';
 import { SparqiService } from '../../core/services/sparqi.service';
 import { CodeEditorComponent } from '../../shared/code-editor/code-editor.component';
 import { RouteDraft } from '../routes/route-draft';
-import { flattenJson, resultTable, RouteTestComponent } from './route-test.component';
+import { flattenJson, RouteTestComponent } from './route-test.component';
 
 /** Stands in for the Monaco editor: a form control that holds its value. */
 @Component({
@@ -30,19 +30,6 @@ describe('flattenJson', () => {
       'body.name.first': 'Ada', 'body.name.age': '36', 'body.tags': 'a,b', 'body.ok': 'true',
     });
     expect(flattenJson('not an object', 'body')).toEqual({});
-  });
-});
-
-describe('resultTable', () => {
-  it('reads SELECT results as rows, limited', () => {
-    const results = { head: { vars: ['p', 'n'] }, results: { bindings: [
-      { p: { value: 'http://a' }, n: { value: 'Ada' } }, { p: { value: 'http://b' } }, { p: { value: 'http://c' } }] } };
-    expect(resultTable(results, 2)).toEqual({ vars: ['p', 'n'], rows: [['http://a', 'Ada'], ['http://b', '']], total: 3 });
-  });
-
-  it('is null for anything else (CONSTRUCT, JSON-LD)', () => {
-    expect(resultTable({ '@graph': [] })).toBeNull();
-    expect(resultTable(null)).toBeNull();
   });
 });
 
@@ -86,11 +73,11 @@ describe('RouteTestComponent', () => {
       parameters: { 'body.filter.age': '30', name: 'Ada' },
     });
     exec.flush({ status: 'success', generatedSparql: 'SELECT "Ada"', executionTimeMs: 12,
-      results: { head: { vars: ['x'] }, results: { bindings: [{ x: { value: '1' } }] } } });
+      results: { '@graph': [{ '@id': 'http://people/ada' }] } });
     await running;
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('1 rows');
-    expect(fixture.nativeElement.querySelectorAll('.tst-table tbody tr').length).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('12 ms');
+    expect(fixture.nativeElement.querySelector('.tst-json-out').textContent).toContain('http://people/ada');
   });
 
   it('shows the error and the SPARQL it built when the test fails', async () => {

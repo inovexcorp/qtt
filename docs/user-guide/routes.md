@@ -130,7 +130,7 @@ The Test tab runs the route as it is in the editor, saved or not, against its da
 
 - **Request** lists the values the template reads: a JSON body, and query parameters for each `headers.*` value it
   found. **Add parameter** adds one by hand; **Re-read template** looks again after you edit.
-- **Run test** shows the result as a table (for SELECT results) or JSON, and the generated SPARQL under **SPARQL it
+- **Run test** shows the result as JSON-LD, the same as callers get, and the generated SPARQL under **SPARQL it
   built**.
 - **Let SPARQi fill it in** (when SPARQi is enabled): **Generate test values** reads the template, explores the
   ontology and data, and fills in realistic values, explaining its choices. Add **Guidance** ("use an author from the
@@ -185,8 +185,7 @@ With **Cache this route's results** on, QTT stores each result in Redis and answ
 cache until the result expires.
 
 - **Keep results for**: the time to live, in seconds (empty uses the server default, usually one hour).
-- **A cached result is reused for** the same SPARQL query: two requests share a result only if they build exactly
-  the same query (and graphmart and layers).
+- Two requests share a cached result only if they build exactly the same SPARQL query (and graphmart and layers).
 - **Clear cache** removes this route's cached results, for example after the data in Graph Studio changed.
 
 Caching needs Redis, which your administrator configures ([Caching](../admin/caching.md)).

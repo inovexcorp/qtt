@@ -121,19 +121,12 @@
         <h2 id="rt-result-title" class="qtt-card__title">Result</h2>
         @if (outcome(); as o) {
           <p class="qtt-card__subtitle" [class.tst-bad]="!o.ok">
-            {{ o.ok ? (table() ? table()!.total + ' rows' : 'Done') : 'Failed' }}@if (o.timeMs !== null) { · {{ o.timeMs }} ms }
+            {{ o.ok ? 'Done' : 'Failed' }}@if (o.timeMs !== null) { · {{ o.timeMs }} ms }
           </p>
         } @else {
           <p class="qtt-card__subtitle">Run a test to see the SPARQL it builds and what the datasource answers.</p>
         }
       </div>
-      @if (outcome()?.ok && table()) {
-        <mat-button-toggle-group class="qtt-toggle" [value]="view()" (change)="view.set($event.value)" aria-label="Show results as"
-          hideSingleSelectionIndicator>
-          <mat-button-toggle value="table">Table</mat-button-toggle>
-          <mat-button-toggle value="json">JSON</mat-button-toggle>
-        </mat-button-toggle-group>
-      }
     </div>
 
     @if (running() && !outcome()) {
@@ -162,25 +155,7 @@
           </details>
         }
         @if (o.ok) {
-          @if (table() && view() === 'table') {
-            <div class="tst-table-wrap">
-              <table class="tst-table">
-                <thead><tr>@for (v of table()!.vars; track v) { <th>{{ v }}</th> }</tr></thead>
-                <tbody>
-                  @for (row of table()!.rows; track $index) {
-                    <tr>@for (cell of row; track $index) { <td>{{ cell }}</td> }</tr>
-                  } @empty {
-                    <tr><td class="tst-none" [attr.colspan]="table()!.vars.length || 1">No rows</td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            @if (table()!.total > table()!.rows.length) {
-              <p class="tst-hint">First {{ table()!.rows.length }} of {{ table()!.total }} rows; switch to JSON for all.</p>
-            }
-          } @else {
-            <pre class="tst-json-out">{{ o.results | json }}</pre>
-          }
+          <pre class="tst-json-out">{{ o.results | json }}</pre>
         }
       </div>
     }

@@ -9,7 +9,6 @@ import { MatInput } from '@angular/material/input';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatTooltip } from '@angular/material/tooltip';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import * as monaco from 'monaco-editor';
 import { CodeEditorComponent } from '../../shared/code-editor/code-editor.component';
 import { SparqiService } from '../../core/services/sparqi.service';
@@ -55,21 +54,6 @@ export function flattenJson(value: unknown, prefix: string): Record<string, stri
   return out;
 }
 
-/** SPARQL JSON results as a table (null when they aren't SELECT results). */
-export function resultTable(results: unknown, limit = 200): { vars: string[]; rows: string[][]; total: number } | null {
-  const r = results as { head?: { vars?: string[] }; results?: { bindings?: Record<string, { value?: string }>[] } } | null;
-  const vars = r?.head?.vars;
-  const bindings = r?.results?.bindings;
-  if (!Array.isArray(vars) || !Array.isArray(bindings)) {
-    return null;
-  }
-  return {
-    vars,
-    rows: bindings.slice(0, limit).map(b => vars.map(v => b?.[v]?.value ?? '')),
-    total: bindings.length,
-  };
-}
-
 const JSON_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = {
   theme: 'vs-dark', language: 'json', automaticLayout: true, minimap: { enabled: false }, fontSize: 13,
   lineNumbers: 'off', scrollBeyondLastLine: false, padding: { top: 8, bottom: 8 },
@@ -88,7 +72,7 @@ const JSON_EDITOR_OPTIONS: monaco.editor.IStandaloneEditorConstructionOptions = 
   styleUrl: './route-test.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, JsonPipe, MatButton, MatIconButton, MatIcon, MatFormField, MatLabel, MatInput, MatCheckbox,
-    MatTooltip, MatProgressSpinner, MatButtonToggleGroup, MatButtonToggle, CodeEditorComponent],
+    MatTooltip, MatProgressSpinner, CodeEditorComponent],
 })
 export class RouteTestComponent {
   protected readonly draft = inject(RouteDraft);
@@ -121,8 +105,6 @@ export class RouteTestComponent {
   // Result
   protected readonly running = signal(false);
   protected readonly outcome = signal<TestOutcome | null>(null);
-  protected readonly view = signal<'table' | 'json'>('table');
-  protected readonly table = computed(() => resultTable(this.outcome()?.results));
 
   /** The template changed since its variables were read. */
   protected readonly stale = computed(() => {

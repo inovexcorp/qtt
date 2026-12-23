@@ -157,7 +157,7 @@ All REST endpoints run on port **8443** (configurable) under the `/api` path.
 - `layers`: Comma-separated layer URIs (form data)
 - `cacheEnabled`: Enable caching (optional, boolean)
 - `cacheTtlSeconds`: Cache TTL override (optional, integer)
-- `cacheKeyStrategy`: Cache key strategy (optional, default: SHA256)
+- `cacheKeyStrategy`: Stored but has no effect; results are always keyed on the generated query, graphmart and layers
 
 ### Datasources Controller
 **Base Path**: `/api/datasources`

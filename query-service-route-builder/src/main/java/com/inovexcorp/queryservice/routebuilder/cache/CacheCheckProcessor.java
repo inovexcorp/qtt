@@ -5,6 +5,7 @@ import com.inovexcorp.queryservice.cache.CacheService;
 import com.inovexcorp.queryservice.cache.RequestCoalescingService;
 import com.inovexcorp.queryservice.cache.RequestCoalescingService.CoalescedResult;
 import com.inovexcorp.queryservice.cache.RequestCoalescingService.RegistrationResult;
+import com.inovexcorp.queryservice.camel.anzo.AnzoProducer;
 import com.inovexcorp.queryservice.persistence.CamelRouteTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,6 +13,7 @@ import org.apache.camel.Exchange;
 import org.apache.camel.Processor;
 
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Camel processor that checks the cache for a previously cached result
@@ -23,7 +25,9 @@ import java.util.Optional;
  * Request coalescing: When a cache miss occurs, this processor registers
  * with the coalescing service. If another request for the same key is
  * already in-flight, this request waits for that result instead of
- * making a duplicate backend call.
+ * making a duplicate backend call. When that request fails, one of the
+ * waiting requests tries next and the others wait for it, so a failing
+ * backend gets one attempt at a time instead of all of them at once.
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -71,7 +75,7 @@ public class CacheCheckProcessor implements Processor {
                     .routeId(routeTemplate.getRouteId())
                     .query(sparqlQuery)
                     .graphmartUri(routeTemplate.getGraphMartUri())
-                    .layerUris(layerUris != null ? layerUris : "")
+                    .layerUris(effectiveLayers(exchange))
                     .build();
 
             String key = cacheKey.generate();
@@ -109,7 +113,21 @@ public class CacheCheckProcessor implements Processor {
                         // This request is a follower - wait for the leader
                         log.debug("Coalescing request for route '{}' - waiting for leader", routeTemplate.getRouteId());
 
+                        long waitingSince = System.nanoTime();
                         Optional<CoalescedResult> coalescedResult = coalescingService.awaitResult(registration);
+
+                        // The leader failed (as opposed to this request giving up waiting): the first waiter to
+                        // register again leads the next attempt and the others wait for that one. The time spent
+                        // waiting is bounded by the coalescing timeout overall, not per attempt.
+                        while (coalescedResult.isPresent() && !coalescedResult.get().success()) {
+                            registration = coalescingService.registerRequest(key);
+                            if (registration.shouldProceed()) {
+                                break;
+                            }
+                            long waitedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - waitingSince);
+                            coalescedResult = coalescingService.awaitResult(registration,
+                                    Math.max(0, coalescingService.getDefaultTimeoutMs() - waitedMs));
+                        }
 
                         if (coalescedResult.isPresent() && coalescedResult.get().success()) {
                             // Got result from leader
@@ -123,8 +141,14 @@ public class CacheCheckProcessor implements Processor {
 
                             // Stop the route - we have the result
                             exchange.setRouteStop(true);
+                        } else if (registration.shouldProceed()) {
+                            // The previous leader failed; this request makes the next attempt
+                            exchange.setProperty(CACHE_HIT_PROPERTY, false);
+                            exchange.setProperty(COALESCING_LEADER_PROPERTY, true);
+                            log.debug("Coalesced request failed for route '{}' - leading the next attempt",
+                                    routeTemplate.getRouteId());
                         } else {
-                            // Leader failed or timed out - check cache again before proceeding
+                            // Timed out - check cache again before proceeding
                             // The original leader may have succeeded and stored in cache after our timeout
                             Optional<String> retryCachedResult = cacheService.get(key);
                             if (retryCachedResult.isPresent()) {
@@ -146,7 +170,7 @@ public class CacheCheckProcessor implements Processor {
                                 exchange.setProperty(COALESCING_LEADER_PROPERTY, true);
 
                                 long duration = System.currentTimeMillis() - startTime;
-                                log.warn("Coalesced request failed/timed out for route '{}' - forced leadership takeover, proceeding to backend ({}ms)",
+                                log.warn("Coalesced request timed out for route '{}' - forced leadership takeover, proceeding to backend ({}ms)",
                                         routeTemplate.getRouteId(), duration);
                             }
                         }
@@ -165,5 +189,14 @@ public class CacheCheckProcessor implements Processor {
             exchange.setProperty(COALESCING_LEADER_PROPERTY, false);
             // Continue processing (fail-open behavior)
         }
+    }
+
+    /** The layers the query will run against: the caller's override when there is one, as in {@link AnzoProducer}. */
+    private String effectiveLayers(Exchange exchange) {
+        Object override = exchange.getIn().getHeader(AnzoProducer.LAYERS_HEADER);
+        if (override != null) {
+            return override.toString();
+        }
+        return layerUris != null ? layerUris : "";
     }
 }

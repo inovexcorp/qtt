@@ -244,7 +244,8 @@ freemarker: the FreeMarker template (may be empty: the route is then created sto
 layers:     comma-separated layer URIs (may be empty)
 ```
 
-Optional query parameters: `cacheEnabled`, `cacheTtlSeconds`, `cacheKeyStrategy`, and who may call the route:
+Optional query parameters: `cacheEnabled`, `cacheTtlSeconds`, `cacheKeyStrategy` (stored, but has no effect: results are
+always keyed on the generated query, see [Caching](../admin/caching.md#how-results-are-keyed)), and who may call the route:
 `accessPolicy` (`default`, `open` or `authenticated`; absent means `default`) and `requiredRoles` (comma-separated
 roles an authenticated caller must also hold). A route with that ID must not exist yet (`409` otherwise; change one
 with `PUT`). Returns `201` with `{ "endpointUrl": "..." }`, built from

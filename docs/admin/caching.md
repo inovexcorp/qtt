@@ -31,7 +31,8 @@ Every setting is in the [Configuration Reference](../reference/configuration.md#
 
 ### How results are keyed
 
-A cache key is the route ID plus a SHA-256 hash of the generated SPARQL, the graphmart and the layers:
+A cache key is the route ID plus a SHA-256 hash of the generated SPARQL, the graphmart and the layers
+(the route's, or those in the request's `qtt-layers` header when it has one):
 
 ```
 qtt:cache:books-search:a3f8b9c2e1d4…
@@ -62,7 +63,9 @@ either.
 
 When several identical requests arrive while the first is still waiting for Graph Studio, QTT sends only one query and
 gives all of them its result (`CACHE_COALESCING_ENABLED`, on by default; waiters give up after
-`CACHE_COALESCING_TIMEOUT_MS`, 30 s). This protects Graph Studio from bursts after an entry expires.
+`CACHE_COALESCING_TIMEOUT_MS`, 30 s). This protects Graph Studio from bursts after an entry expires. If
+that query fails, one of the waiting requests tries next while the others keep waiting, so a struggling Graph Studio
+gets one attempt at a time.
 
 ### When Redis is unavailable
 

@@ -7,14 +7,23 @@ import com.inovexcorp.queryservice.cache.RequestCoalescingService.RegistrationRe
 import com.inovexcorp.queryservice.persistence.CamelRouteTemplate;
 import org.apache.camel.Exchange;
 import org.apache.camel.Message;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.support.DefaultExchange;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -263,23 +272,15 @@ class CacheCheckProcessorTest {
     }
 
     @Test
-    void process_WhenCoalescingFailsAndCacheMiss_ForcesLeadership() throws Exception {
+    void process_WhenLeaderFails_OneWaiterLeadsTheNextAttempt() throws Exception {
         // Arrange
         setupCacheEnabled();
-        // Both cache checks return empty
         when(cacheService.get(anyString())).thenReturn(Optional.empty());
         when(cacheService.getCoalescingService()).thenReturn(coalescingService);
         when(coalescingService.isEnabled()).thenReturn(true);
-
-        // First call - follower
-        CompletableFuture<CoalescedResult> followerFuture = new CompletableFuture<>();
-        RegistrationResult followerResult = new RegistrationResult(false, followerFuture);
-        // Force leadership call
-        CompletableFuture<CoalescedResult> leaderFuture = new CompletableFuture<>();
-        RegistrationResult leaderResult = new RegistrationResult(true, leaderFuture);
-
-        when(coalescingService.registerRequest(anyString())).thenReturn(followerResult);
-        when(coalescingService.forceLeadership(anyString())).thenReturn(leaderResult);
+        when(coalescingService.registerRequest(anyString()))
+                .thenReturn(new RegistrationResult(false, new CompletableFuture<>()))
+                .thenReturn(new RegistrationResult(true, new CompletableFuture<>()));
         when(coalescingService.awaitResult(any(RegistrationResult.class)))
                 .thenReturn(Optional.of(CoalescedResult.failure("Leader failed")));
 
@@ -289,7 +290,53 @@ class CacheCheckProcessorTest {
         // Assert
         verify(exchange).setProperty(CacheCheckProcessor.CACHE_HIT_PROPERTY, false);
         verify(exchange).setProperty(CacheCheckProcessor.COALESCING_LEADER_PROPERTY, true);
-        verify(coalescingService).forceLeadership(anyString());
+        verify(coalescingService, times(2)).registerRequest(anyString());
+        // Taking over by force would fail the request the other waiters now wait for, and send them all to Anzo
+        verify(coalescingService, never()).forceLeadership(anyString());
+    }
+
+    /** Every attempt fails: the waiting requests must reach the backend one at a time, not all at once. */
+    @Test
+    void aFailingBackendGetsOneAttemptAtATime() throws Exception {
+        int requests = 8;
+        RequestCoalescingService coalescing = RequestCoalescingService.builder()
+                .enabled(true).defaultTimeoutMs(20_000).build();
+        when(routeTemplate.getCacheEnabled()).thenReturn(true);
+        when(routeTemplate.getRouteId()).thenReturn(ROUTE_ID);
+        when(routeTemplate.getGraphMartUri()).thenReturn(GRAPHMART_URI);
+        when(cacheService.isAvailable()).thenReturn(true);
+        when(cacheService.get(anyString())).thenReturn(Optional.empty());
+        when(cacheService.getCoalescingService()).thenReturn(coalescing);
+        CacheCoalescingCleanupProcessor cleanup = new CacheCoalescingCleanupProcessor(cacheService);
+
+        AtomicInteger attempts = new AtomicInteger();
+        AtomicInteger running = new AtomicInteger();
+        AtomicInteger mostAtOnce = new AtomicInteger();
+        ExecutorService pool = Executors.newFixedThreadPool(requests);
+        try (DefaultCamelContext camel = new DefaultCamelContext()) {
+            List<Callable<Void>> calls = Collections.nCopies(requests, () -> {
+                Exchange request = new DefaultExchange(camel);
+                request.getIn().setBody(SPARQL_QUERY);
+                processor.process(request);
+                assertEquals(false, request.getProperty(CacheCheckProcessor.CACHE_HIT_PROPERTY));
+                attempts.incrementAndGet();
+                mostAtOnce.accumulateAndGet(running.incrementAndGet(), Math::max);
+                Thread.sleep(50); // the backend call, which then fails
+                running.decrementAndGet();
+                cleanup.process(request);
+                return null;
+            });
+            for (Future<Void> call : pool.invokeAll(calls)) {
+                call.get();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertEquals(requests, attempts.get(), "every request ends with its own answer");
+        assertEquals(1, mostAtOnce.get(), "backend calls at the same time");
+        assertEquals(0, coalescing.getInFlightCount());
+        assertEquals(0, coalescing.getTimeoutCount());
     }
 
     // ========== Coalescing Disabled Tests ==========
@@ -359,6 +406,36 @@ class CacheCheckProcessorTest {
 
         // Assert
         verify(exchange).setProperty(eq(CacheCheckProcessor.CACHE_KEY_PROPERTY), anyString());
+    }
+
+    @Test
+    void theLayersHeaderIsPartOfTheCacheKey() throws Exception {
+        when(routeTemplate.getCacheEnabled()).thenReturn(true);
+        when(routeTemplate.getRouteId()).thenReturn(ROUTE_ID);
+        when(routeTemplate.getGraphMartUri()).thenReturn(GRAPHMART_URI);
+        when(cacheService.isAvailable()).thenReturn(true);
+        when(cacheService.get(anyString())).thenReturn(Optional.empty());
+
+        String configured = cacheKeyFor(null);
+        String overridden = cacheKeyFor("http://example.org/layer2");
+
+        assertNotEquals(configured, overridden);
+        assertNotEquals(overridden, cacheKeyFor("http://example.org/layer3"));
+        assertEquals(overridden, cacheKeyFor("http://example.org/layer2"));
+        // Naming the route's own layers asks for the same data
+        assertEquals(configured, cacheKeyFor(LAYER_URIS));
+    }
+
+    private String cacheKeyFor(String layersHeader) throws Exception {
+        try (DefaultCamelContext camel = new DefaultCamelContext()) {
+            Exchange request = new DefaultExchange(camel);
+            request.getIn().setBody(SPARQL_QUERY);
+            if (layersHeader != null) {
+                request.getIn().setHeader("qtt-layers", layersHeader);
+            }
+            processor.process(request);
+            return request.getProperty(CacheCheckProcessor.CACHE_KEY_PROPERTY, String.class);
+        }
     }
 
     // ========== Helper Methods ==========

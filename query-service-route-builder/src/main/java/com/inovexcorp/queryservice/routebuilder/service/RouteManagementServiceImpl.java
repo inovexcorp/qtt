@@ -12,6 +12,8 @@ import com.inovexcorp.queryservice.persistence.LayerAssociations;
 import com.inovexcorp.queryservice.persistence.LayerService;
 import com.inovexcorp.queryservice.persistence.RouteService;
 import com.inovexcorp.queryservice.persistence.RouteStopReason;
+import com.inovexcorp.queryservice.persistence.jpa.JpaTemplate;
+import com.inovexcorp.queryservice.persistence.jpa.TransactionType;
 import com.inovexcorp.queryservice.routebuilder.CamelKarafComponent;
 import com.inovexcorp.queryservice.routebuilder.QueryRouteUpdates;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +25,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 /**
  * Implementation of RouteManagementService that handles all Camel route lifecycle operations.
@@ -52,7 +55,8 @@ public class RouteManagementServiceImpl implements RouteManagementService {
     @Inject
     QueryRouteUpdates routeUpdates;
 
-
+    @Inject
+    JpaTemplate jpa;
 
     @Override
     public CamelRouteTemplate createRoute(String routeId, String routeParams, String dataSourceId,
@@ -65,7 +69,9 @@ public class RouteManagementServiceImpl implements RouteManagementService {
     }
 
     /**
-     * Creates a route. A modify is a delete and re-create, so it passes what it replaces: {@code audit}, the replaced
+     * Creates a route, replacing the stored one with the same ID if there is one. The Camel route is built first, so
+     * settings that don't work fail before anything stored is touched; the stored route and its layers are then
+     * replaced in one transaction. A modify is a delete and re-create, so it passes what it replaces: {@code audit}, the replaced
      * route's audit record (its creator is kept), and {@code previous}, the replaced route as it was stored (null for
      * a new route), so a stopped route stays stopped (see {@link #stoppedState}).
      */
@@ -122,28 +128,25 @@ public class RouteManagementServiceImpl implements RouteManagementService {
         // Add route to Camel context
         camelContext.addRoutes(camelKarafComponent.routeBuilder(template, String.join(",", layerList)));
 
-        // If the route exists in memory, delete it then re-create it
-        if (routeService.routeExists(routeId)) {
-            log.debug("Route {} already exists in persistence, recreating", routeId);
-            routeService.delete(routeId);
-            // Recursive call to recreate
-            return createRoute(routeId, routeParams, dataSourceId, description, graphMartUri, freemarker, layers,
-                    cacheEnabled, cacheTtlSeconds, cacheKeyStrategy, accessPolicy, requiredRoles, audit, previous);
-        } else {
-            // Persist the route
-            routeService.add(template);
-        }
-
         // A stopped route: stop it in Camel too, straight after creation
         if (stopped) {
             camelContext.getRouteController().stopRoute(routeId);
             log.info("Route {} stopped ({})", routeId, template.getStopReason());
         }
 
-        // Add layer associations
-        for (String layerUri : layerList) {
-            layerService.add(new LayerAssociations(layerUri, routeService.getRoute(routeId)));
-        }
+        // All or nothing: the services join this transaction, so a failure keeps the stored route and its layers
+        jpa.tx(TransactionType.Required, em -> {
+            if (routeService.routeExists(routeId)) {
+                log.debug("Route {} already exists in persistence, replacing it", routeId);
+                routeService.delete(routeId);
+                // Read again: the datasource read above still lists the deleted route, and saving would cascade to it
+                template.setDatasources(dataSourceService.getDataSource(dataSourceId));
+            }
+            routeService.add(template);
+            for (String layerUri : layerList) {
+                layerService.add(new LayerAssociations(layerUri, routeService.getRoute(routeId)));
+            }
+        });
 
         log.info("Successfully created route: {}", routeId);
         return template;
@@ -203,21 +206,10 @@ public class RouteManagementServiceImpl implements RouteManagementService {
         String roles = accessPolicy != null || requiredRoles != null ? requiredRoles
                 : existing == null ? null : existing.getRequiredRoles();
 
-        // Callers get 503 "try again" instead of 404 while the Camel route is replaced.
-        routeUpdates.begin(routeId, existing == null ? null : existing.getAccessPolicy(),
-                existing == null ? null : existing.getRequiredRoles());
-        CamelRouteTemplate modified;
-        try {
-            // Delete route in memory to then recreate it
-            routeService.delete(routeId);
-
-            // Recreate the route with new parameters
-            modified = createRoute(routeId, routeParams, dataSourceId, description,
-                                   graphMartUri, freemarker, layers, cacheEnabled,
-                                   cacheTtlSeconds, cacheKeyStrategy, access, roles, audit, stoppedState(existing));
-        } finally {
-            routeUpdates.end(routeId);
-        }
+        CamelRouteTemplate modified = replaceRoute(routeId, existing, () ->
+                createRoute(routeId, routeParams, dataSourceId, description, graphMartUri, freemarker, layers,
+                        cacheEnabled, cacheTtlSeconds, cacheKeyStrategy, access, roles, audit,
+                        stoppedState(existing)));
 
         log.info("Successfully modified route: {}", routeId);
         return modified;
@@ -228,28 +220,55 @@ public class RouteManagementServiceImpl implements RouteManagementService {
         log.debug("Modifying template for route: {}", routeId);
 
         CamelRouteTemplate template = routeService.getRoute(routeId);
-        StoppedState stopped = stoppedState(template); // before the new template replaces the stored one
-        template.setTemplateContent(freemarker);
-
         String layers = String.join(",", layerService.getLayerUris(template));
-        routeUpdates.begin(routeId, template.getAccessPolicy(), template.getRequiredRoles());
-        CamelRouteTemplate modified;
-        try {
-            // Delete and recreate the route with the new template
-            routeService.delete(routeId);
-            modified = createRoute(routeId, template.getRouteParams(),
-                                   template.getDatasources().getDataSourceId(),
-                                   template.getDescription(), template.getGraphMartUri(),
-                                   freemarker, layers, template.getCacheEnabled(),
-                                   template.getCacheTtlSeconds(), template.getCacheKeyStrategy(),
-                                   template.getAccessPolicy(), template.getRequiredRoles(),
-                                   template.getAudit(), stopped);
-        } finally {
-            routeUpdates.end(routeId);
-        }
+        CamelRouteTemplate modified = replaceRoute(routeId, template, () ->
+                createRoute(routeId, template.getRouteParams(), template.getDatasources().getDataSourceId(),
+                        template.getDescription(), template.getGraphMartUri(), freemarker, layers,
+                        template.getCacheEnabled(), template.getCacheTtlSeconds(), template.getCacheKeyStrategy(),
+                        template.getAccessPolicy(), template.getRequiredRoles(), template.getAudit(),
+                        stoppedState(template)));
 
         log.info("Successfully modified template for route: {}", routeId);
         return modified;
+    }
+
+    /**
+     * Runs a change that replaces a route. Callers get 503 "try again" instead of 404 while the Camel route is
+     * replaced. If the change fails, the stored route is unchanged, and the Camel route is put back to match it.
+     */
+    private CamelRouteTemplate replaceRoute(String routeId, CamelRouteTemplate existing,
+                                            Callable<CamelRouteTemplate> change) throws Exception {
+        routeUpdates.begin(routeId, existing == null ? null : existing.getAccessPolicy(),
+                existing == null ? null : existing.getRequiredRoles());
+        try {
+            return change.call();
+        } catch (Exception e) {
+            if (existing != null) {
+                restoreCamelRoute(existing, e);
+            }
+            throw e;
+        } finally {
+            routeUpdates.end(routeId);
+        }
+    }
+
+    /** Puts a stored route back into Camel after a failed change; a failure to do so is added to {@code cause}. */
+    private void restoreCamelRoute(CamelRouteTemplate stored, Exception cause) {
+        String routeId = stored.getRouteId();
+        log.warn("Changing route {} failed; keeping it as it was", routeId, cause);
+        try {
+            CamelContext camelContext = contextManager.getDefaultContext();
+            camelContext.addRoutes(camelKarafComponent.routeBuilder(stored,
+                    String.join(",", layerService.getLayerUris(stored))));
+            if ("Stopped".equals(stored.getStatus())) {
+                camelContext.getRouteController().stopRoute(routeId);
+            }
+        } catch (Exception e) {
+            log.error("Route {} could not be put back; it is still stored and loads at the next restart", routeId, e);
+            if (e != cause) {
+                cause.addSuppressed(e);
+            }
+        }
     }
 
     @Override
