@@ -164,6 +164,7 @@ Details: [SPARQi setup](../admin/sparqi.md).
 | `SPARQI_LLM_MAX_TOKENS` | `4000` | Longest reply |
 | `SPARQI_SESSION_TIMEOUT` | `60` | Minutes of inactivity before a conversation ends |
 | `SPARQI_MAX_CONVO_HISTORY` | `50` | Messages kept per conversation |
+| `SPARQI_LOG_MESSAGES` | `false` | Log full LLM requests and responses, including any data in them |
 | `SPARQI_METRICS_ENABLED` | `true` | Record usage for Settings › SPARQi |
 | `SPARQI_INPUT_TOKEN_COST` | `2.50` | USD per million input tokens, for the cost estimate |
 | `SPARQI_OUTPUT_TOKEN_COST` | `10.00` | USD per million output tokens |

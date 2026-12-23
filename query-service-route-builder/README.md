@@ -493,7 +493,7 @@ Potential improvements for this module:
 
 ## See Also
 
-- [Query Service Architecture](../CLAUDE.md)
+- [Query Service Overview](../README.md)
 - [Cache Module](../query-service-cache/README.md)
 - [Persistence Module](../query-service-persistence/README.md)
 - [Apache Camel Documentation](https://camel.apache.org/manual/latest/)

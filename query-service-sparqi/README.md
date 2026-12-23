@@ -63,6 +63,7 @@ properties below are shown without their `com.inovexcorp.queryservice.sparqi.` p
 | `llmMaxTokens`           | `SPARQI_LLM_MAX_TOKENS`    |
 | `sessionTimeoutMinutes`  | `SPARQI_SESSION_TIMEOUT`   |
 | `maxConversationHistory` | `SPARQI_MAX_CONVO_HISTORY` |
+| `logMessages`            | `SPARQI_LOG_MESSAGES`      |
 | `metricsEnabled`         | `SPARQI_METRICS_ENABLED`   |
 | `inputTokenCostPer1M`    | `SPARQI_INPUT_TOKEN_COST`  |
 | `outputTokenCostPer1M`   | `SPARQI_OUTPUT_TOKEN_COST` |

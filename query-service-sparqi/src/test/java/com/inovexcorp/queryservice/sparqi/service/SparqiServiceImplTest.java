@@ -115,6 +115,21 @@ public class SparqiServiceImplTest {
         return field.get(target);
     }
 
+    /** Messages carry user text and graphmart data, so the LLM client may log them only when asked to. */
+    @Test
+    public void testLlmTrafficIsLoggedOnlyWhenEnabled() throws Exception {
+        assertEquals(false, SparqiServiceConfig.class.getMethod("logMessages").getDefaultValue());
+        for (boolean logMessages : new boolean[]{false, true}) {
+            when(config.logMessages()).thenReturn(logMessages);
+
+            service.activate(config);
+
+            Object client = privateField(privateField(service, "chatModel"), "client");
+            Object httpClient = privateField(client, "httpClient");
+            assertEquals(logMessages, httpClient instanceof dev.langchain4j.http.client.log.LoggingHttpClient);
+        }
+    }
+
     @Test
     public void testActivate() {
         service.activate(config);

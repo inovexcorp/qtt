@@ -405,7 +405,7 @@ try {
         let bar = await quickActions(page);
         const viewerPage = JSON.stringify(bar['This page']);
         if (viewerPage !== JSON.stringify(['Edit template', 'Copy endpoint URL'])) errs.push(`viewer's route page actions: ${viewerPage}`);
-        if (JSON.stringify(bar['Actions']) !== JSON.stringify(['Keyboard shortcuts', 'Sign out'])) errs.push(`viewer's actions: ${JSON.stringify(bar['Actions'])}`);
+        if (JSON.stringify(bar['Actions']) !== JSON.stringify(['Keyboard shortcuts', 'API docs', 'Sign out'])) errs.push(`viewer's actions: ${JSON.stringify(bar['Actions'])}`);
         await page.keyboard.press('Escape');
         await page.goto(`${base}/#/datasources/config-datasource/${ds}`, { waitUntil: 'networkidle2', timeout: 60000 });
         bar = await quickActions(page);
@@ -419,7 +419,7 @@ try {
         await page.waitForFunction(d => document.body.innerText.includes(d), { timeout: 20000 }, ds);
         const bar = await quickActions(page);
         if (JSON.stringify(bar['This page']) !== JSON.stringify(['Run health check', 'Show usage'])) errs.push(`editor's datasource page actions: ${JSON.stringify(bar['This page'])}`);
-        if (JSON.stringify(bar['Actions']) !== JSON.stringify(['Add route', 'Keyboard shortcuts', 'Sign out'])) errs.push(`editor's actions: ${JSON.stringify(bar['Actions'])}`);
+        if (JSON.stringify(bar['Actions']) !== JSON.stringify(['Add route', 'Keyboard shortcuts', 'API docs', 'Sign out'])) errs.push(`editor's actions: ${JSON.stringify(bar['Actions'])}`);
         return errs;
       }],
       ['oidc user without a role sees "no access"', async page => {

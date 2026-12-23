@@ -93,6 +93,7 @@ public class SparqiServiceImpl implements SparqiService {
     private String testGenerationSystemPromptTemplate;
     private String testGenerationUserMessageTemplate;
     private int maxConversationHistory;
+    private boolean logMessages;
     private boolean metricsEnabled;
     private double inputTokenCostPer1M;
     private double outputTokenCostPer1M;
@@ -148,6 +149,7 @@ public class SparqiServiceImpl implements SparqiService {
         this.testGenerationSystemPromptTemplate = config.testGenerationSystemPromptTemplate();
         this.testGenerationUserMessageTemplate = config.testGenerationUserMessageTemplate();
         this.maxConversationHistory = config.maxConversationHistory();
+        this.logMessages = config.logMessages();
         this.metricsEnabled = config.metricsEnabled();
         this.inputTokenCostPer1M = config.inputTokenCostPer1M();
         this.outputTokenCostPer1M = config.outputTokenCostPer1M();
@@ -158,6 +160,7 @@ public class SparqiServiceImpl implements SparqiService {
         log.info("  - System prompt template length: {} chars", systemPromptTemplate != null ? systemPromptTemplate.length() : 0);
         log.info("  - Test generation system prompt length: {} chars", testGenerationSystemPromptTemplate != null ? testGenerationSystemPromptTemplate.length() : 0);
         log.info("  - Test generation user message length: {} chars", testGenerationUserMessageTemplate != null ? testGenerationUserMessageTemplate.length() : 0);
+        log.info("  - Log messages: {}", logMessages);
         log.info("  - Metrics enabled: {}", metricsEnabled);
         log.info("  - Input token cost: ${} per 1M", inputTokenCostPer1M);
         log.info("  - Output token cost: ${} per 1M", outputTokenCostPer1M);
@@ -178,8 +181,8 @@ public class SparqiServiceImpl implements SparqiService {
                         .temperature(config.llmTemperature())
                         .maxTokens(config.llmMaxTokens())
                         .timeout(Duration.ofSeconds(config.llmTimeout()))
-                        .logRequests(true)
-                        .logResponses(true)
+                        .logRequests(logMessages)
+                        .logResponses(logMessages)
                         .httpClientBuilder(JdkHttpClient.builder())
                         .build();
                 log.info("SPARQi initialized with model: {} at {}",
@@ -188,6 +191,15 @@ public class SparqiServiceImpl implements SparqiService {
                 log.error("Failed to initialize SPARQi chat model", e);
                 this.enabled = false;
             }
+        }
+    }
+
+    /** Arguments can hold whole queries and data values, so they are logged only when messages are. */
+    private void logToolRequest(ToolExecutionRequest toolRequest) {
+        if (logMessages) {
+            log.info("Executing tool: {} with arguments: {}", toolRequest.name(), toolRequest.arguments());
+        } else {
+            log.info("Executing tool: {}", toolRequest.name());
         }
     }
 
@@ -659,7 +671,7 @@ public class SparqiServiceImpl implements SparqiService {
             dev.langchain4j.agent.tool.ToolExecutionRequest toolRequest,
             OntologyElementLookupTool ontologyTool
     ) {
-        log.info("Executing tool: {} with arguments: {}", toolRequest.name(), toolRequest.arguments());
+        logToolRequest(toolRequest);
         try {
             dev.langchain4j.service.tool.DefaultToolExecutor executor =
                     new dev.langchain4j.service.tool.DefaultToolExecutor(ontologyTool, toolRequest);
@@ -985,7 +997,7 @@ public class SparqiServiceImpl implements SparqiService {
             OntologyElementLookupTool ontologyTool,
             GraphmartQueryTool queryTool) {
 
-        log.info("Executing tool: {} with arguments: {}", toolRequest.name(), toolRequest.arguments());
+        logToolRequest(toolRequest);
 
         try {
             // Determine which tool to use based on method name
