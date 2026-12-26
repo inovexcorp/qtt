@@ -23,7 +23,7 @@
     "@angular/platform-browser-dynamic": "^22.3.3",
     "@angular/router": "^22.3.3",
     "@swimlane/ngx-charts": "^25.0.4",
-    "chart.js": "^4.6.2",
+    "chart.js": "^4.6.3",
     "d3-shape": "^3.2.0",
     "marked": "^18.4.1",
     "monaco-editor": "^0.58.0",
